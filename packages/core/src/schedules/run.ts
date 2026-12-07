@@ -55,13 +55,13 @@ async function produce(schedule: Schedule, action: ScheduleAction, context: RunC
       return { message: { title: schedule.title, body: action.text } };
 
     case "report": {
-      const result = await catalog.withDatabase((database) => database.query(action.sql, { maxRows: 50 }));
+      const result = await catalog.withDatabase((database) => database.query(action.sql, { maxRows: 50 }), { forSql: action.sql });
       const summary = await narrate(action.question, result);
       return { message: { title: schedule.title, body: `${summary}\n\n${toMarkdownTable(result)}` } };
     }
 
     case "alert": {
-      const result = await catalog.withDatabase((database) => database.query(action.sql, { maxRows: 1 }));
+      const result = await catalog.withDatabase((database) => database.query(action.sql, { maxRows: 1 }), { forSql: action.sql });
       const value = firstNumber(result);
       const firing = value !== undefined && compare(value, action.condition);
       const nextState = firing ? "firing" : "ok";

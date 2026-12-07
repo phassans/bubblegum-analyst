@@ -1,0 +1,39 @@
+"use client";
+
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { NotificationJson, ScheduleJson } from "@/lib/types";
+import { InboxList } from "./inbox-list";
+import { ScheduleList } from "./schedule-list";
+
+interface ActivityPanelProps {
+  schedules: ScheduleJson[] | undefined;
+  inbox: NotificationJson[] | undefined;
+  onSchedulesChange: () => void;
+}
+
+/** Right column: what will be sent (schedules) and what has been sent (inbox). */
+export function ActivityPanel({ schedules, inbox, onSchedulesChange }: ActivityPanelProps) {
+  const active = (schedules ?? []).filter((s) => s.status === "active");
+  return (
+    <Tabs defaultValue="schedules" className="flex h-full flex-col gap-0">
+      <div className="px-4 pt-4 pb-3">
+        <TabsList className="w-full">
+          <TabsTrigger value="schedules">Schedules{active.length > 0 && <Count n={active.length} />}</TabsTrigger>
+          <TabsTrigger value="inbox">Inbox{inbox && inbox.length > 0 && <Count n={inbox.length} />}</TabsTrigger>
+        </TabsList>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="px-4 pb-4">
+          <TabsContent value="schedules">
+            {schedules && <ScheduleList schedules={active} onChange={onSchedulesChange} />}
+          </TabsContent>
+          <TabsContent value="inbox">{inbox && <InboxList items={inbox} />}</TabsContent>
+        </div>
+      </div>
+    </Tabs>
+  );
+}
+
+function Count({ n }: { n: number }) {
+  return <span className="ml-1.5 rounded-full bg-muted-foreground/15 px-1.5 text-[10px] tabular-nums">{n}</span>;
+}

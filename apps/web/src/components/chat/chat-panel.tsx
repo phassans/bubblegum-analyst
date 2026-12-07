@@ -2,67 +2,88 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowUp, Loader2, SquarePen, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { scopeToRequest, type Scope } from "@/lib/scope";
 import { MessageView } from "./message-view";
+import { ScopeBar } from "./scope-bar";
 import { Suggestions } from "./suggestions";
 
-export function ChatPanel({ onActivity }: { onActivity?: () => void }) {
+interface ChatPanelProps {
+  scope: Scope;
+  fileCount: number;
+  onResetScope: () => void;
+  /** Called after each answer: the agent may have created or cancelled schedules. */
+  onTurnFinished?: () => void;
+}
+
+export function ChatPanel({ scope, fileCount, onResetScope, onTurnFinished }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
-  const { messages, sendMessage, status, stop, error } = useChat({
-    transport: new DefaultChatTransport({
-      api: "/api/chat",
-      body: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
-    }),
-    onFinish: () => onActivity?.(), // schedules may have changed
-  });
+  const [transport] = useState(
+    () => new DefaultChatTransport({ api: "/api/chat", body: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }) }),
+  );
+  const { messages, sendMessage, setMessages, status, stop, error } = useChat({ transport, onFinish: () => onTurnFinished?.() });
   const busy = status === "submitted" || status === "streaming";
+  const noFiles = scope !== "all" && scope.length === 0;
 
   useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: "smooth" });
+    bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
-  const submit = (text: string) => {
+  function submit(text: string) {
     if (!text.trim() || busy) return;
-    void sendMessage({ text });
+    // Scope travels with each message, so changing the selection mid-conversation applies to the next question.
+    void sendMessage({ text }, { body: scopeToRequest(scope) });
     setInput("");
-  };
+  }
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto px-6 py-6">
-        <div className="mx-auto flex max-w-3xl flex-col gap-5">
-          {messages.length === 0 && (
-            <div className="mt-20 space-y-6 text-center">
-              <div>
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b px-6">
+        <ScopeBar scope={scope} total={fileCount} onReset={onResetScope} />
+        <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setMessages([])} disabled={busy || messages.length === 0}>
+          <SquarePen className="size-4" />
+          New chat
+        </Button>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8">
+          {messages.length === 0 ? (
+            <div className="space-y-8 pt-8">
+              <div className="space-y-2">
                 <h1 className="text-2xl font-semibold tracking-tight">Ask your portfolio anything</h1>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Upload rent rolls, T12s or any spreadsheet, then ask in plain English. Every number is computed with SQL you can inspect.
+                <p className="text-sm text-muted-foreground">
+                  Answers are computed with SQL over your rent rolls, T12s and other sheets. Open any step to see the query and its rows.
+                  Ask for a schedule and it is delivered here or in Teams.
                 </p>
               </div>
               <Suggestions onPick={submit} />
             </div>
+          ) : (
+            messages.map((m) => <MessageView key={m.id} message={m} />)
           )}
-          {messages.map((m) => (
-            <MessageView key={m.id} message={m} />
-          ))}
-          {status === "submitted" && <p className="animate-pulse text-sm text-muted-foreground">Thinking…</p>}
-          {error && <p className="text-sm text-destructive">Something went wrong: {error.message}</p>}
+          {status === "submitted" && (
+            <p className="flex items-center gap-2 pl-10 text-sm text-muted-foreground">
+              <Loader2 className="size-3.5 animate-spin" /> Thinking…
+            </p>
+          )}
+          {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">Something went wrong: {error.message}</p>}
           <div ref={bottom} />
         </div>
       </div>
 
       <form
-        className="border-t bg-background px-6 py-4"
+        className="shrink-0 px-6 pb-5"
         onSubmit={(e) => {
           e.preventDefault();
           submit(input);
         }}
       >
-        <div className="relative mx-auto max-w-3xl">
+        <div className="relative mx-auto max-w-3xl rounded-xl border bg-background shadow-sm focus-within:border-primary/50 focus-within:ring-3 focus-within:ring-primary/10">
           <Textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -72,15 +93,16 @@ export function ChatPanel({ onActivity }: { onActivity?: () => void }) {
                 submit(input);
               }
             }}
-            placeholder="Ask about your data, or say “every Monday at 9am send me…”"
-            className="min-h-14 resize-none pr-14"
+            placeholder={noFiles ? "Select at least one file on the left" : "Ask about your data, or “every Monday at 9am send me…”"}
+            disabled={noFiles}
+            className="max-h-48 min-h-[52px] resize-none border-0 bg-transparent py-3.5 pr-14 shadow-none focus-visible:ring-0"
           />
           {busy ? (
-            <Button type="button" size="icon" variant="secondary" className="absolute right-2 bottom-2" onClick={stop} aria-label="Stop">
-              <Square className="size-4" />
+            <Button type="button" size="icon" variant="secondary" className="absolute right-2.5 bottom-2.5 size-8" onClick={stop} aria-label="Stop">
+              <Square className="size-3.5" />
             </Button>
           ) : (
-            <Button type="submit" size="icon" className="absolute right-2 bottom-2" disabled={!input.trim()} aria-label="Send">
+            <Button type="submit" size="icon" className="absolute right-2.5 bottom-2.5 size-8" disabled={!input.trim() || noFiles} aria-label="Send">
               <ArrowUp className="size-4" />
             </Button>
           )}

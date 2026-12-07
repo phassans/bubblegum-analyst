@@ -1,0 +1,82 @@
+"use client";
+
+import { toast } from "sonner";
+import { useUpload } from "@/hooks/use-upload";
+import type { Scope } from "@/lib/scope";
+import type { UploadJson } from "@/lib/types";
+import { groupUploads } from "@/lib/uploads";
+import { FileRow } from "./file-row";
+import { UploadZone } from "./upload-zone";
+
+interface DataPanelProps {
+  uploads: UploadJson[] | undefined;
+  scope: Scope;
+  onScopeChange: (scope: Scope) => void;
+  onDataChanged: () => void;
+}
+
+/** Left column: the files the analyst can see, with checkboxes that focus the chat on a subset. */
+export function DataPanel({ uploads, scope, onScopeChange, onDataChanged }: DataPanelProps) {
+  const { upload, uploading } = useUpload(onDataChanged);
+  const files = uploads ?? [];
+  const isChecked = (id: string) => scope === "all" || scope.includes(id);
+
+  function toggle(id: string, checked: boolean) {
+    const current = scope === "all" ? files.map((f) => f.id) : scope;
+    const next = checked ? [...current, id] : current.filter((x) => x !== id);
+    onScopeChange(next.length === files.length ? "all" : next);
+  }
+
+  async function remove(file: UploadJson) {
+    const response = await fetch(`/api/uploads/${file.id}`, { method: "DELETE" });
+    if (!response.ok) return toast.error("Could not remove file");
+    if (scope !== "all") onScopeChange(scope.filter((x) => x !== file.id));
+    toast.success(`Removed ${file.fileName}`);
+    onDataChanged();
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="space-y-3 px-4 pt-4 pb-2">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold">Data</h2>
+          {files.length > 0 && (
+            <button
+              type="button"
+              className="text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => onScopeChange(scope === "all" ? [] : "all")}
+            >
+              {scope === "all" ? "Clear selection" : "Select all"}
+            </button>
+          )}
+        </div>
+        <UploadZone onFiles={(f) => void upload(f)} uploading={uploading} prominent={uploads !== undefined && files.length === 0} />
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pt-2 pb-4">
+        {groupUploads(files).map((group) => (
+          <section key={group.name}>
+            <h3 className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group.name}</h3>
+            <ul className="space-y-0.5">
+              {group.files.map((file) => (
+                <FileRow
+                  key={file.id}
+                  upload={file}
+                  checked={isChecked(file.id)}
+                  onCheckedChange={(checked) => toggle(file.id, checked)}
+                  onRemove={() => void remove(file)}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      {files.length > 0 && (
+        <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">
+          {files.length} files · {files.reduce((n, f) => n + f.rowCount, 0).toLocaleString()} rows
+        </p>
+      )}
+    </div>
+  );
+}

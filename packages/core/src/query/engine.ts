@@ -27,23 +27,27 @@ export interface TableSource {
 const DEFAULTS = { maxRows: 50, timeoutMs: 20_000 } satisfies Required<QueryOptions>;
 
 /**
- * A throwaway, in-memory DuckDB that holds only the tables it was given.
- * Tables are loaded first; then external access is switched off and the
- * configuration locked, so model-written SQL can read those tables and nothing else:
- * no files, no network, no settings changes.
+ * A throwaway DuckDB that can see only the tables it was given.
+ * Tables are views over Parquet files in a private temp folder, so DuckDB reads just
+ * the columns and row groups a query needs instead of copying everything into memory.
+ * Then external access is switched off (except that folder) and the configuration
+ * locked: model-written SQL can read those tables and nothing else.
  */
 export class SealedDatabase {
   private constructor(
     private readonly instance: DuckDBInstance,
     private readonly connection: DuckDBConnection,
+    private readonly dir: string,
   ) {}
 
   static async open(tables: TableSource[]): Promise<SealedDatabase> {
+    const dir = await mkdtemp(path.join(tmpdir(), "sealed-"));
     const instance = await DuckDBInstance.create(":memory:", { threads: "2" });
     const connection = await instance.connect();
-    const dir = await mkdtemp(path.join(tmpdir(), "sealed-"));
+    const database = new SealedDatabase(instance, connection, dir);
     try {
       for (const table of tables) {
+        if (table.parquetFiles.length === 0) continue;
         const files = await Promise.all(
           table.parquetFiles.map(async (bytes, i) => {
             const file = path.join(dir, `${table.name}_${i}.parquet`);
@@ -51,17 +55,18 @@ export class SealedDatabase {
             return `'${file}'`;
           }),
         );
-        if (files.length === 0) continue;
         await connection.run(
-          `CREATE TABLE ${quoteIdent(table.name)} AS SELECT * FROM read_parquet([${files.join(", ")}], union_by_name = true)`,
+          `CREATE VIEW ${quoteIdent(table.name)} AS SELECT * FROM read_parquet([${files.join(", ")}], union_by_name = true)`,
         );
       }
+      await connection.run(`SET allowed_directories = ['${dir}/']`);
       await connection.run("SET enable_external_access = false");
       await connection.run("SET lock_configuration = true");
-    } finally {
-      await rm(dir, { recursive: true, force: true });
+      return database;
+    } catch (error) {
+      await database.close();
+      throw error;
     }
-    return new SealedDatabase(instance, connection);
   }
 
   async query(sql: string, options: QueryOptions = {}): Promise<QueryResult> {
@@ -81,9 +86,10 @@ export class SealedDatabase {
     }
   }
 
-  close(): void {
+  async close(): Promise<void> {
     this.connection.closeSync();
     this.instance.closeSync();
+    await rm(this.dir, { recursive: true, force: true });
   }
 }
 
@@ -96,7 +102,7 @@ export async function withSealedDatabase<T>(
   try {
     return await fn(database);
   } finally {
-    database.close();
+    await database.close();
   }
 }
 

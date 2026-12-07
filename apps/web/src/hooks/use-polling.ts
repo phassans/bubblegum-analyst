@@ -23,11 +23,14 @@ export function usePolling<T>(url: string, intervalMs: number) {
   }, [url]);
 
   useEffect(() => {
-    void refresh();
+    const first = setTimeout(() => void refresh(), 0);
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
     }, intervalMs);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, [refresh, intervalMs]);
 
   return { data, error, refresh };

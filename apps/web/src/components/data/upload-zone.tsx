@@ -1,48 +1,24 @@
 "use client";
 
-import { Upload } from "lucide-react";
+import { Loader2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import type { UploadResult } from "@/lib/types";
 
-/** Drag-and-drop or click to upload; each file's cleaning summary is shown as a toast. */
-export function UploadZone({ onUploaded }: { onUploaded: () => void }) {
+interface UploadZoneProps {
+  onFiles: (files: FileList) => void;
+  uploading: boolean;
+  /** Large call-to-action when there is no data yet; a slim bar otherwise. */
+  prominent?: boolean;
+}
+
+export function UploadZone({ onFiles, uploading, prominent }: UploadZoneProps) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  async function upload(files: FileList | null) {
-    if (!files?.length) return;
-    setBusy(true);
-    const form = new FormData();
-    for (const file of Array.from(files)) form.append("files", file);
-    try {
-      const response = await fetch("/api/uploads", { method: "POST", body: form });
-      const body = (await response.json()) as { results?: UploadResult[]; error?: string };
-      if (!response.ok || !body.results) throw new Error(body.error ?? response.statusText);
-      for (const result of body.results) {
-        if (result.error) toast.error(`${result.fileName}: ${result.error}`);
-        else
-          toast.success(result.summary, {
-            description: [
-              ...(result.notes ?? []),
-              `${result.checksPassed} reconciliation checks passed${result.checksFailed?.length ? `, ${result.checksFailed.length} failed` : ""}`,
-            ].join(" · "),
-          });
-      }
-      onUploaded();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBusy(false);
-      if (input.current) input.current.value = "";
-    }
-  }
 
   return (
     <button
       type="button"
+      disabled={uploading}
       onClick={() => input.current?.click()}
       onDragOver={(e) => {
         e.preventDefault();
@@ -52,18 +28,31 @@ export function UploadZone({ onUploaded }: { onUploaded: () => void }) {
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        void upload(e.dataTransfer.files);
+        onFiles(e.dataTransfer.files);
       }}
       className={cn(
-        "flex w-full flex-col items-center gap-1 rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground transition-colors hover:bg-muted/60",
+        "flex w-full items-center gap-2 rounded-lg border border-dashed text-left text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5",
+        prominent ? "flex-col justify-center px-4 py-8 text-center" : "px-3 py-2.5",
         dragging && "border-primary bg-primary/5",
       )}
-      disabled={busy}
     >
-      <Upload className={cn("size-4", busy && "animate-bounce")} />
-      <span className="font-medium text-foreground">{busy ? "Cleaning and loading…" : "Upload spreadsheets"}</span>
-      <span>.xlsx or .csv · rent rolls, T12s, anything</span>
-      <input ref={input} type="file" multiple accept=".xlsx,.xls,.csv,.tsv" hidden onChange={(e) => void upload(e.target.files)} />
+      {uploading ? <Loader2 className="size-4 animate-spin text-primary" /> : <Upload className="size-4" />}
+      <span>
+        <span className="font-medium text-foreground">{uploading ? "Cleaning and loading…" : "Upload spreadsheets"}</span>
+        {prominent && <span className="mt-1 block">Drop .xlsx or .csv files here: rent rolls, T12s, or any sheet</span>}
+        {!prominent && !uploading && <span> · or drop files</span>}
+      </span>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        hidden
+        accept=".xlsx,.xls,.csv,.tsv"
+        onChange={(e) => {
+          if (e.target.files) onFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
     </button>
   );
 }
