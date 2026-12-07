@@ -32,6 +32,7 @@ export function useChatSession(onLoaded: (snapshot: ChatSnapshot) => void) {
     const id = newChatId();
     writeChatIdToUrl(id);
     setSession({ id, snapshot: null });
+    return id;
   }, []);
 
   useEffect(() => {

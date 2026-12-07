@@ -3,16 +3,22 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Markdown } from "@/components/chat/markdown";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatDateTime, timeAgo } from "@/lib/format";
+import { timeAgo } from "@/lib/format";
+import { SCHEDULE_KINDS } from "@/lib/schedule-kinds";
 import type { NotificationJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { InboxMessageDialog } from "./inbox-message-dialog";
 import { EmptyHint } from "./schedule-list";
 
-/** Scheduled messages delivered to the web: compact previews, full message in a dialog. */
-export function InboxList({ items, onCleared }: { items: NotificationJson[]; onCleared: () => void }) {
+interface InboxListProps {
+  items: NotificationJson[];
+  onChanged: () => void;
+  onAskFollowUp: (message: NotificationJson) => void;
+}
+
+/** Scheduled messages delivered to the web: compact previews, the full message in a dialog. */
+export function InboxList({ items, onChanged, onAskFollowUp }: InboxListProps) {
   const [open, setOpen] = useState<NotificationJson | null>(null);
   const fresh = useNewArrivals(items);
 
@@ -22,7 +28,7 @@ export function InboxList({ items, onCleared }: { items: NotificationJson[]; onC
     const response = await fetch("/api/inbox", { method: "DELETE" });
     if (!response.ok) return toast.error("Could not clear the inbox");
     toast.success("Inbox cleared");
-    onCleared();
+    onChanged();
   }
 
   return (
@@ -34,39 +40,41 @@ export function InboxList({ items, onCleared }: { items: NotificationJson[]; onC
         </Button>
       </div>
       <ul className="space-y-2">
-        {items.map((item) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              onClick={() => setOpen(item)}
-              className={cn(
-                "w-full rounded-lg border bg-background p-3 text-left transition-colors hover:border-primary/40",
-                fresh.has(item.id) && "border-primary/50 bg-primary/5",
-              )}
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate text-[13px] font-medium">{item.title}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(item.createdAt)}</span>
-              </div>
-              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{preview(item.body)}</p>
-            </button>
-          </li>
-        ))}
+        {items.map((item) => {
+          const kind = SCHEDULE_KINDS[item.source?.kind ?? "message"];
+          return (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => setOpen(item)}
+                className={cn(
+                  "w-full rounded-lg border bg-background p-3 text-left transition-colors hover:border-primary/40",
+                  fresh.has(item.id) && "border-primary/50 bg-primary/5",
+                )}
+              >
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 rounded-md bg-primary/10 p-1.5 text-primary">
+                    <kind.icon className="size-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-[13px] font-medium">{item.title}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(item.createdAt)}</span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{preview(item.body)}</p>
+                    <p className="mt-1.5 text-[11px] text-muted-foreground/80">
+                      {kind.label}
+                      {item.source?.cadenceLabel && item.source.status !== "completed" ? ` · ${item.source.cadenceLabel}` : ""}
+                    </p>
+                  </div>
+                </div>
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
-      <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-2xl">
-          {open && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{open.title}</DialogTitle>
-                <DialogDescription>Delivered {formatDateTime(open.createdAt)}</DialogDescription>
-              </DialogHeader>
-              <Markdown>{open.body}</Markdown>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      <InboxMessageDialog message={open} onClose={() => setOpen(null)} onAskFollowUp={onAskFollowUp} onScheduleRun={onChanged} />
     </>
   );
 }

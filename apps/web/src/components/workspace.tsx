@@ -9,6 +9,7 @@ import { DataPanel } from "@/components/data/data-panel";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { useChatSession } from "@/hooks/use-chat-session";
 import { usePolling } from "@/hooks/use-polling";
+import { formatDateTime } from "@/lib/format";
 import type { ChatSnapshot, ChatSummaryJson } from "@/lib/chats";
 import type { Scope } from "@/lib/scope";
 import type { NotificationJson, ScheduleJson, UploadJson } from "@/lib/types";
@@ -32,9 +33,17 @@ export function Workspace() {
 
   const currentTitle = chats.data?.find((c) => c.id === session?.id)?.title ?? "New chat";
 
+  // A follow-up question about an inbox message, sent as the first message of a fresh chat.
+  const [seed, setSeed] = useState<{ chatId: string; prompt: string } | null>(null);
+
   function newChat() {
     setScope("all");
-    startNew();
+    return startNew();
+  }
+
+  function askFollowUp(message: NotificationJson) {
+    const chatId = newChat();
+    setSeed({ chatId, prompt: followUpPrompt(message) });
   }
 
   return (
@@ -73,6 +82,7 @@ export function Workspace() {
             scope={scope}
             fileCount={uploads.data?.length ?? 0}
             onResetScope={() => setScope("all")}
+            initialPrompt={seed?.chatId === session.id ? seed.prompt : undefined}
             onTurnFinished={() => {
               void schedules.refresh();
               void chats.refresh();
@@ -89,8 +99,13 @@ export function Workspace() {
           inbox={inbox.data}
           onSchedulesChange={() => void schedules.refresh()}
           onInboxChange={() => void inbox.refresh()}
+          onAskFollowUp={askFollowUp}
         />
       </ResizablePanel>
     </ResizablePanelGroup>
   );
+}
+
+function followUpPrompt(message: NotificationJson): string {
+  return `About my "${message.title}" message from ${formatDateTime(message.createdAt)}:\n\n${message.body}\n\nWhat stands out, and what should I look into next?`;
 }

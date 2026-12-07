@@ -10,10 +10,11 @@ interface ActivityPanelProps {
   inbox: NotificationJson[] | undefined;
   onSchedulesChange: () => void;
   onInboxChange: () => void;
+  onAskFollowUp: (message: NotificationJson) => void;
 }
 
 /** Right column: what will be sent (schedules) and what has been sent (inbox). */
-export function ActivityPanel({ schedules, inbox, onSchedulesChange, onInboxChange }: ActivityPanelProps) {
+export function ActivityPanel({ schedules, inbox, onSchedulesChange, onInboxChange, onAskFollowUp }: ActivityPanelProps) {
   const active = (schedules ?? []).filter((s) => s.status === "active");
   return (
     <Tabs defaultValue="schedules" className="flex h-full flex-col gap-0">
@@ -26,9 +27,20 @@ export function ActivityPanel({ schedules, inbox, onSchedulesChange, onInboxChan
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="px-4 pb-4">
           <TabsContent value="schedules">
-            {schedules && <ScheduleList schedules={active} onChange={onSchedulesChange} />}
+            {schedules && <ScheduleList schedules={schedules} onChange={onSchedulesChange} />}
           </TabsContent>
-          <TabsContent value="inbox">{inbox && <InboxList items={inbox} onCleared={onInboxChange} />}</TabsContent>
+          <TabsContent value="inbox">
+            {inbox && (
+              <InboxList
+                items={inbox}
+                onChanged={() => {
+                  onInboxChange();
+                  onSchedulesChange();
+                }}
+                onAskFollowUp={onAskFollowUp}
+              />
+            )}
+          </TabsContent>
         </div>
       </div>
     </Tabs>

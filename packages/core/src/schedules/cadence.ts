@@ -33,3 +33,46 @@ export function formatInZone(date: Date, timezone: string): string {
     timeZoneName: "short",
   });
 }
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/**
+ * Plain-English cadence for people: "Every Monday at 9:00 AM PST", "Weekdays at 8:30 AM PST",
+ * "One-time · Mon, Dec 7, 12:52 PM PST". Unusual cron expressions fall back to the expression.
+ */
+export function describeCadence(cadence: Cadence, fallbackTimezone = "UTC"): string {
+  if (cadence.type === "once") {
+    const at = new Date(cadence.at);
+    return Number.isNaN(at.getTime()) ? "One-time" : `One-time · ${formatInZone(at, fallbackTimezone)}`;
+  }
+  const zone = zoneAbbreviation(cadence.timezone);
+  const [minute, hour, dayOfMonth, month, dayOfWeek] = cadence.cron.trim().split(/\s+/);
+  const everyMinutes = minute?.match(/^\*\/(\d+)$/);
+  if (everyMinutes && hour === "*" && dayOfMonth === "*" && month === "*" && dayOfWeek === "*") {
+    return `Every ${everyMinutes[1]} minutes`;
+  }
+  if (!minute || !/^\d+$/.test(minute) || month !== "*") return `Cron ${cadence.cron} (${zone})`;
+  if (hour === "*" && dayOfMonth === "*" && dayOfWeek === "*") return `Hourly at :${minute.padStart(2, "0")}`;
+  if (!hour || !/^\d+$/.test(hour)) return `Cron ${cadence.cron} (${zone})`;
+
+  const time = `${clock(Number(hour), Number(minute))} ${zone}`;
+  if (dayOfMonth === "*" && dayOfWeek === "*") return `Daily at ${time}`;
+  if (dayOfMonth === "*" && dayOfWeek === "1-5") return `Weekdays at ${time}`;
+  if (dayOfMonth === "*" && dayOfWeek && /^[0-7]$/.test(dayOfWeek)) return `Every ${DAYS[Number(dayOfWeek) % 7]} at ${time}`;
+  if (dayOfWeek === "*" && dayOfMonth && /^\d+$/.test(dayOfMonth)) return `Monthly on day ${dayOfMonth} at ${time}`;
+  return `Cron ${cadence.cron} (${zone})`;
+}
+
+function clock(hour: number, minute: number): string {
+  const suffix = hour < 12 ? "AM" : "PM";
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${String(minute).padStart(2, "0")} ${suffix}`;
+}
+
+function zoneAbbreviation(timezone: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, timeZoneName: "short" }).formatToParts(new Date());
+    return parts.find((p) => p.type === "timeZoneName")?.value ?? timezone;
+  } catch {
+    return timezone;
+  }
+}

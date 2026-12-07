@@ -3,14 +3,15 @@
  * Server types come from @bubblegum/core; these are their JSON forms.
  */
 import type { TableInfo, UploadInfo, UploadPreview } from "@bubblegum/core/catalog";
-import type { Notification, Schedule } from "@bubblegum/core/db";
+import type { InboxItem } from "@bubblegum/core/delivery";
+import type { ScheduleView } from "@bubblegum/core/schedules";
 
 type Json<T> = { [K in keyof T]: T[K] extends Date ? string : T[K] extends Date | null ? string | null : T[K] };
 
 export type UploadJson = Json<UploadInfo>;
 export type TableJson = TableInfo;
-export type ScheduleJson = Json<Schedule> & { nextRunAt: string | null };
-export type NotificationJson = Json<Notification>;
+export type ScheduleJson = Json<ScheduleView>;
+export type NotificationJson = Json<InboxItem>;
 
 export interface UploadResult {
   fileName: string;

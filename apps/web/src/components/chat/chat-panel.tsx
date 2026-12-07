@@ -25,9 +25,11 @@ interface ChatPanelProps {
   onResetScope: () => void;
   /** Called after each answer: the agent may have created or cancelled schedules. */
   onTurnFinished?: () => void;
+  /** Sent once when the panel mounts, e.g. a follow-up about an inbox message. */
+  initialPrompt?: string;
 }
 
-export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, fileCount, onResetScope, onTurnFinished }: ChatPanelProps) {
+export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, fileCount, onResetScope, onTurnFinished, initialPrompt }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const [transport] = useState(
@@ -49,6 +51,14 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
   const busy = status === "submitted" || status === "streaming";
   const targets = usePolling<ShareTargets>("/api/share", 30_000);
   const noFiles = scope !== "all" && scope.length === 0;
+
+  // Each panel is keyed by chat, so this sends the seeded prompt exactly once for its new chat.
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (!initialPrompt || seeded.current) return;
+    seeded.current = true;
+    void sendMessage({ text: initialPrompt }, { body: scopeToRequest(scope) });
+  }, [initialPrompt, sendMessage, scope]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
