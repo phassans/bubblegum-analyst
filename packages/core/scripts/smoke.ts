@@ -4,7 +4,7 @@
  * Run: pnpm --filter @bubblegum/core smoke   (needs Postgres, Temporal and the worker running)
  */
 import { catalog } from "../src/catalog";
-import { listWebInbox, webInbox } from "../src/delivery";
+import { listInbox, webInbox } from "../src/delivery";
 import { createScheduleService } from "../src/schedules";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -40,7 +40,7 @@ async function main() {
   });
   for (let i = 0; i < 20; i++) {
     await sleep(1_000);
-    const hit = (await listWebInbox()).find((n) => n.scheduleId === schedule.id);
+    const hit = (await listInbox()).find((n) => n.scheduleId === schedule.id && n.delivery.status === "delivered");
     if (hit) return console.log(`delivered after ${i + 1}s: ${hit.body}`);
   }
   throw new Error("Scheduled message was not delivered");

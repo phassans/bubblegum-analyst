@@ -1,12 +1,22 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { desc, eq, isNull } from "drizzle-orm";
 import { env } from "../config";
-import { db, notifications, schedules, type Notification, type ScheduleStatus } from "../db";
+import { db, destinations, notifications, schedules, type Destination, type Notification, type ScheduleStatus } from "../db";
 import { describeCadence } from "../schedules/cadence";
 import type { ScheduleAction } from "../schedules/types";
-import { webInbox } from "./destinations";
 
-/** An inbox message plus the schedule that produced it, so the UI can say where it came from. */
+/**
+ * One entry in the inbox: every message the app sent, wherever it went (web, Teams, email),
+ * so the web shows a complete record even for schedules created in Teams.
+ */
 export interface InboxItem extends Notification {
+  delivery: {
+    kind: Destination["kind"];
+    /** "Web inbox", "Teams", or the email address. */
+    label: string;
+    status: "delivered" | "failed" | "sending";
+  };
+  /** "schedule": a reminder, report or alert. "shared": an answer sent with Send from chat or the inbox. */
+  origin: "schedule" | "shared";
   source: {
     scheduleId: string;
     title: string;
@@ -16,18 +26,25 @@ export interface InboxItem extends Notification {
   } | null;
 }
 
-/** Latest messages delivered to the web inbox that the user has not cleared. */
-export async function listWebInbox(limit = 30): Promise<InboxItem[]> {
-  const inbox = await webInbox();
+/** Latest deliveries to any destination that the user has not cleared, newest first. */
+export async function listInbox(limit = 50): Promise<InboxItem[]> {
   const rows = await db()
-    .select({ notification: notifications, schedule: schedules })
+    .select({ notification: notifications, destination: destinations, schedule: schedules })
     .from(notifications)
+    .innerJoin(destinations, eq(destinations.id, notifications.destinationId))
     .leftJoin(schedules, eq(schedules.id, notifications.scheduleId))
-    .where(and(eq(notifications.destinationId, inbox.id), isNull(notifications.dismissedAt)))
+    .where(isNull(notifications.dismissedAt))
     .orderBy(desc(notifications.createdAt))
     .limit(limit);
-  return rows.map(({ notification, schedule }) => ({
+
+  return rows.map(({ notification, destination, schedule }) => ({
     ...notification,
+    delivery: {
+      kind: destination.kind,
+      label: destination.kind === "web" ? "Web inbox" : destination.kind === "teams" ? "Teams" : destination.address,
+      status: notification.deliveredAt ? "delivered" : notification.error ? "failed" : "sending",
+    },
+    origin: schedule ? "schedule" : "shared",
     source: schedule
       ? {
           scheduleId: schedule.id,
@@ -41,15 +58,14 @@ export async function listWebInbox(limit = 30): Promise<InboxItem[]> {
 }
 
 /**
- * Clear the web inbox. Rows are marked dismissed, not deleted: they are also the
- * delivery log and the idempotency guard that stops a retried run from re-sending.
+ * Clear the inbox. Rows are marked dismissed, not deleted: they are also the delivery
+ * log and the idempotency guard that stops a retried run from re-sending.
  */
-export async function clearWebInbox(): Promise<number> {
-  const inbox = await webInbox();
+export async function clearInbox(): Promise<number> {
   const cleared = await db()
     .update(notifications)
     .set({ dismissedAt: new Date() })
-    .where(and(eq(notifications.destinationId, inbox.id), isNull(notifications.dismissedAt)))
+    .where(isNull(notifications.dismissedAt))
     .returning({ id: notifications.id });
   return cleared.length;
 }

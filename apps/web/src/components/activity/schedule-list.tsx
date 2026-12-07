@@ -1,8 +1,7 @@
 "use client";
 
-import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, Inbox, Mail, Play, Repeat, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, Play, Repeat, X } from "lucide-react";
 import { toast } from "sonner";
-import { TeamsGlyph } from "@/components/chat/send-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -11,6 +10,7 @@ import { formatDateTime, timeAgo } from "@/lib/format";
 import { SCHEDULE_KINDS } from "@/lib/schedule-kinds";
 import type { ScheduleJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { DeliveryBadge } from "./delivery-badge";
 
 type Action = "run" | "cancel" | "remove";
 
@@ -147,17 +147,6 @@ function ScheduleCard({ schedule: s, onAction }: { schedule: ScheduleJson; onAct
 function friendlyError(error: string): string {
   const message = error.replace(/^[A-Za-z]*Error:\s*/, "");
   return message.split(/(?<=\.)\s|\n/)[0] ?? message;
-}
-
-function DeliveryBadge({ delivery, muted }: { delivery: ScheduleJson["delivery"]; muted: boolean }) {
-  const icon =
-    delivery.kind === "teams" ? <TeamsGlyph /> : delivery.kind === "email" ? <Mail className="size-3" /> : <Inbox className="size-3" />;
-  return (
-    <span className={cn("flex min-w-0 items-center gap-1 text-xs text-muted-foreground", muted && "opacity-70")} title={`Delivers to ${delivery.label}`}>
-      {icon}
-      <span className="truncate">{delivery.label}</span>
-    </span>
-  );
 }
 
 function IconAction({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {

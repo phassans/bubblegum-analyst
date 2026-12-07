@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { timeAgo } from "@/lib/format";
-import { SCHEDULE_KINDS } from "@/lib/schedule-kinds";
+import { inboxKind } from "@/lib/schedule-kinds";
 import type { NotificationJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { DeliveryBadge } from "./delivery-badge";
 import { InboxMessageDialog } from "./inbox-message-dialog";
 import { EmptyHint } from "./schedule-list";
 
@@ -17,12 +18,12 @@ interface InboxListProps {
   onAskFollowUp: (message: NotificationJson) => void;
 }
 
-/** Scheduled messages delivered to the web: compact previews, the full message in a dialog. */
+/** Every message the app sent (web inbox, Teams, email): compact previews, the full message in a dialog. */
 export function InboxList({ items, onChanged, onAskFollowUp }: InboxListProps) {
   const [open, setOpen] = useState<NotificationJson | null>(null);
   const fresh = useNewArrivals(items);
 
-  if (items.length === 0) return <EmptyHint>Scheduled messages for the web land here. Teams schedules are delivered in Teams.</EmptyHint>;
+  if (items.length === 0) return <EmptyHint>Everything the analyst sends shows up here: reminders, reports and alerts, whether they went to this inbox, Teams or email.</EmptyHint>;
 
   async function clearAll() {
     const response = await fetch("/api/inbox", { method: "DELETE" });
@@ -41,7 +42,7 @@ export function InboxList({ items, onChanged, onAskFollowUp }: InboxListProps) {
       </div>
       <ul className="space-y-2">
         {items.map((item) => {
-          const kind = SCHEDULE_KINDS[item.source?.kind ?? "message"];
+          const kind = inboxKind(item);
           return (
             <li key={item.id}>
               <button
@@ -62,10 +63,11 @@ export function InboxList({ items, onChanged, onAskFollowUp }: InboxListProps) {
                       <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(item.createdAt)}</span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{preview(item.body)}</p>
-                    <p className="mt-1.5 text-[11px] text-muted-foreground/80">
-                      {kind.label}
-                      {item.source?.cadenceLabel && item.source.status !== "completed" ? ` · ${item.source.cadenceLabel}` : ""}
-                    </p>
+                    <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground/80">
+                      <span className="shrink-0">{kind.label}</span>
+                      <span aria-hidden>·</span>
+                      <DeliveryBadge delivery={item.delivery} past />
+                    </div>
                   </div>
                 </div>
               </button>
@@ -92,10 +94,16 @@ function useNewArrivals(items: NotificationJson[]): Set<string> {
   useEffect(() => {
     if (known.current) {
       const arrived = items.filter((i) => !known.current!.has(i.id));
-      for (const item of arrived) toast(item.title, { description: "New message in your inbox" });
+      for (const item of arrived) toast(item.title, { description: arrivalNote(item) });
       if (arrived.length) setFresh((prev) => new Set([...prev, ...arrived.map((a) => a.id)]));
     }
     known.current = new Set(items.map((i) => i.id));
   }, [items]);
   return fresh;
+}
+
+function arrivalNote(item: NotificationJson): string {
+  if (item.delivery.status === "failed") return `Could not send to ${item.delivery.label}`;
+  if (item.delivery.kind === "web") return "New message in your inbox";
+  return item.delivery.kind === "teams" ? "Sent to Teams" : `Emailed to ${item.delivery.label}`;
 }

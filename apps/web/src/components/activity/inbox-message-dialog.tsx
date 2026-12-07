@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CheckCircle2, MessageSquarePlus, Play, Repeat } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, MessageSquarePlus, Play, Repeat } from "lucide-react";
 import { toast } from "sonner";
 import { CopyButton } from "@/components/chat/message-actions";
 import { Markdown } from "@/components/chat/markdown";
@@ -10,9 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { usePolling } from "@/hooks/use-polling";
 import { formatDateTime, timeAgo } from "@/lib/format";
-import { SCHEDULE_KINDS } from "@/lib/schedule-kinds";
+import { inboxKind } from "@/lib/schedule-kinds";
 import type { ShareTargets } from "@/lib/share";
 import type { NotificationJson } from "@/lib/types";
+import { DeliveryBadge } from "./delivery-badge";
 
 interface InboxMessageDialogProps {
   message: NotificationJson | null;
@@ -44,7 +45,7 @@ function Body({
   onScheduleRun,
 }: Omit<InboxMessageDialogProps, "message"> & { message: NotificationJson; targets: ShareTargets | undefined }) {
   const source = message.source;
-  const kind = SCHEDULE_KINDS[source?.kind ?? "message"];
+  const kind = inboxKind(message);
 
   async function runAgain() {
     if (!source) return;
@@ -65,8 +66,9 @@ function Body({
             <DialogTitle className="text-base leading-snug">{message.title}</DialogTitle>
             <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               <Badge variant="secondary" className="font-normal">{kind.label}</Badge>
+              <DeliveryBadge delivery={message.delivery} past />
               <span>
-                Delivered {formatDateTime(message.createdAt)} · {timeAgo(message.createdAt)}
+                · {formatDateTime(message.createdAt)} · {timeAgo(message.createdAt)}
               </span>
             </DialogDescription>
           </div>
@@ -74,7 +76,7 @@ function Body({
 
         {source && (
           <div className="mt-3 flex items-center gap-2 rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-            {source.status === "completed" ? <CalendarClock className="size-3.5 shrink-0" /> : <Repeat className="size-3.5 shrink-0" />}
+            {source.cadenceLabel.startsWith("One-time") ? <CalendarClock className="size-3.5 shrink-0" /> : <Repeat className="size-3.5 shrink-0" />}
             <span className="min-w-0 truncate">
               From <span className="font-medium text-foreground">{source.title}</span> · {source.cadenceLabel}
             </span>
@@ -95,6 +97,12 @@ function Body({
       </DialogHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        {message.delivery.status === "failed" && message.error && (
+          <p className="mb-4 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <AlertTriangle className="mt-px size-3.5 shrink-0" />
+            <span className="line-clamp-3">This message was not delivered: {message.error.replace(/^[A-Za-z]*Error:\s*/, "")}</span>
+          </p>
+        )}
         <Markdown>{message.body}</Markdown>
       </div>
 

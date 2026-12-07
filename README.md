@@ -13,7 +13,8 @@ An AI analyst for multifamily asset managers. Upload rent rolls, T12s or any spr
 | **Questions answered with SQL** | One agent with tools (`describe_data`, `run_sql`, `make_chart`, schedules). Every number comes from a query; every query is one click away in the UI. Multifamily metrics (vacancy vs physical vacancy, delinquency, loss-to-lease, expirations) are defined once in the agent instructions. |
 | **Focus** | Tick files (or search, then "Focus chat on these") to restrict a conversation to them. |
 | **Schedules** | Reminders, reports (fixed SQL plus a short AI summary) and alerts (notify on the transition into firing). Preview and confirm before anything is scheduled. Durable timers on **Temporal**. Deliver to the web inbox, Teams, or email. |
-| **Send anywhere** | Any answer can be sent to Teams or email from the web. |
+| **Send anywhere** | Any answer or inbox message can be sent to Teams or email from the web. |
+| **One inbox for everything sent** | The web inbox lists every delivery, whether it went to the web, Teams or email (e.g. a reminder set in Teams), with failures and their reasons. |
 | **Persistent chats** | Server-owned history, reopen by URL, file focus restored. |
 
 ## Architecture

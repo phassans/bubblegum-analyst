@@ -1,18 +1,18 @@
-import { clearWebInbox, listWebInbox } from "@bubblegum/core/delivery";
+import { clearInbox, listInbox } from "@bubblegum/core/delivery";
 import { jsonError } from "@/server/http";
 
 export async function GET() {
   try {
-    return Response.json(await listWebInbox());
+    return Response.json(await listInbox());
   } catch (error) {
     return jsonError(error);
   }
 }
 
-/** "Clear": hide every current message from the web inbox. */
+/** "Clear all": hide every current entry from the inbox (the delivery log is kept). */
 export async function DELETE() {
   try {
-    return Response.json({ cleared: await clearWebInbox() });
+    return Response.json({ cleared: await clearInbox() });
   } catch (error) {
     return jsonError(error);
   }

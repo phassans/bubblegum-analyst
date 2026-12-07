@@ -1,5 +1,5 @@
-import { Bell, FileBarChart, MessageSquare, type LucideIcon } from "lucide-react";
-import type { ScheduleJson } from "./types";
+import { Bell, FileBarChart, MessageSquare, Send, type LucideIcon } from "lucide-react";
+import type { NotificationJson, ScheduleJson } from "./types";
 
 type Kind = ScheduleJson["action"]["type"];
 
@@ -9,3 +9,9 @@ export const SCHEDULE_KINDS: Record<Kind, { icon: LucideIcon; label: string }> =
   report: { icon: FileBarChart, label: "Report" },
   alert: { icon: Bell, label: "Alert" },
 };
+
+/** Icon and label for an inbox entry: its schedule's kind, or "Shared answer" for Send from chat. */
+export function inboxKind(item: NotificationJson): { icon: LucideIcon; label: string } {
+  if (item.source) return SCHEDULE_KINDS[item.source.kind];
+  return item.origin === "shared" ? { icon: Send, label: "Shared answer" } : SCHEDULE_KINDS.message;
+}
