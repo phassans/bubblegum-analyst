@@ -1,0 +1,93 @@
+import { NoOutputGeneratedError } from "ai";
+import { eq } from "drizzle-orm";
+import { db, goals } from "../db";
+import { goalService } from "../goals";
+import type { GoalKind, Investigation, Signal, WorkItem } from "../goals/types";
+import { critique } from "./critic";
+import { investigate } from "./investigator";
+import { plan } from "./planner";
+import { publishFindings, publishReport } from "./publisher";
+import { scan } from "./scanner";
+import { loadGoal, overBudget, recordEvent } from "./shared";
+import { writeReport } from "./writer";
+
+/**
+ * One function per stage of a goal, each run as a Temporal activity by `goalWorkflow`.
+ * Inputs and outputs are small and serialisable; everything else is read from Postgres.
+ */
+
+export async function beginGoal(goalId: string): Promise<GoalKind> {
+  const [goal] = await db().update(goals).set({ status: "running" }).where(eq(goals.id, goalId)).returning();
+  if (!goal) throw new Error(`Goal ${goalId} not found`);
+  return goal.kind;
+}
+
+export async function scanStep(goalId: string): Promise<Signal[]> {
+  const signals = await scan();
+  await recordEvent(goalId, { role: "scanner", signals });
+  return signals;
+}
+
+export async function planStep(goalId: string, signals: Signal[]): Promise<WorkItem[]> {
+  const goal = await loadGoal(goalId);
+  return plan(goal, { signals, memory: goal.kind === "patrol" ? await goalService.recentFindings() : [] });
+}
+
+/** A budget overrun or a loop that ends without an answer becomes "inconclusive", not a failed cycle. */
+export async function investigateStep(goalId: string, item: WorkItem): Promise<Investigation> {
+  const goal = await loadGoal(goalId);
+  const skipped = (headline: string): Investigation => ({
+    workItemId: item.id,
+    outcome: "inconclusive",
+    headline,
+    evidence: "",
+    kind: "other",
+    property: item.property ?? "Portfolio",
+    subject: item.question.slice(0, 60),
+    impactUsdPerYear: 0,
+    confidence: "low",
+    sql: [],
+  });
+  if (await overBudget(goal)) {
+    const result = skipped("Skipped: the spend cap for this run was reached.");
+    await recordEvent(goalId, { role: "investigator", workItemId: item.id, status: "done", investigation: result });
+    return result;
+  }
+  try {
+    return await investigate(goal, item);
+  } catch (error) {
+    if (!NoOutputGeneratedError.isInstance(error)) throw error;
+    const result = skipped("Ran out of steps before reaching a conclusion.");
+    await recordEvent(goalId, { role: "investigator", workItemId: item.id, status: "done", investigation: result });
+    return result;
+  }
+}
+
+export async function critiqueAndPublishStep(goalId: string, investigations: Investigation[]): Promise<number> {
+  const goal = await loadGoal(goalId);
+  const reviewed = await critique(goal, investigations, await goalService.recentFindings());
+  await publishFindings(goal, reviewed);
+  return reviewed.filter((f) => f.verdict === "approved").length;
+}
+
+export async function writeAndPublishStep(goalId: string, investigations: Investigation[]): Promise<void> {
+  const goal = await loadGoal(goalId);
+  await publishReport(goal, await writeReport(goal, investigations));
+}
+
+export async function noSignalsStep(goalId: string): Promise<void> {
+  await recordEvent(goalId, { role: "publisher", summary: "No rule fired: nothing to investigate this cycle.", delivered: 0, held: 0 });
+  await db().update(goals).set({ result: "No rule fired this cycle." }).where(eq(goals.id, goalId));
+}
+
+export async function completeGoal(goalId: string): Promise<void> {
+  await db().update(goals).set({ status: "completed", finishedAt: new Date() }).where(eq(goals.id, goalId));
+}
+
+export async function failGoal(goalId: string, reason: string): Promise<void> {
+  await db()
+    .update(goals)
+    .set({ status: "failed", error: reason.slice(0, 500), finishedAt: new Date() })
+    .where(eq(goals.id, goalId));
+  await recordEvent(goalId, { role: "system", message: `Stopped: ${reason.slice(0, 300)}` });
+}

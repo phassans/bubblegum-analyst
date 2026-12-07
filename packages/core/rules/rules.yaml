@@ -1,0 +1,30 @@
+# Rules: when a metric is a problem. Each references a metric by name and compares it with
+# one kind of "normal": its own previous version, its own trailing average, or its peers.
+- name: vacancy_increase
+  metric: vacancy_pct
+  compare: previous_version
+  when: { change_points: { gt: 2 } }
+  severity: high
+  label: Vacancy up more than 2 points since the previous rent roll
+
+- name: delinquency_above_peers
+  metric: delinquency_pct
+  compare: portfolio_peers
+  when: { ratio: { gt: 1.5 }, value: { gt: 2 } }
+  severity: medium
+  label: Delinquency more than 1.5x the portfolio average
+
+- name: loss_to_lease_above_peers
+  metric: loss_to_lease_pct
+  compare: portfolio_peers
+  when: { ratio: { gt: 1.5 }, value: { gt: 2 } }
+  severity: medium
+  label: Loss to lease more than 1.5x the portfolio average
+
+- name: expense_spike
+  metric: expense_by_line
+  compare: trailing_avg
+  window: 3
+  when: { change_pct: { gt: 25 }, value: { gt: 1000 } }
+  severity: medium
+  label: Expense line more than 25% above its 3-month average

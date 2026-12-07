@@ -1,0 +1,28 @@
+# Metrics: how a number is computed. Engineer-reviewed SQL over the canonical tables.
+# Every metric returns rows of (property, subject, period, value).
+vacancy_pct:
+  description: Vacancy % (vacant and not pre-leased) by property and rent-roll date
+  sql: |
+    SELECT property, 'Vacancy' AS subject, as_of AS period,
+           100.0 * COUNT(*) FILTER (WHERE status = 'vacant' AND NOT COALESCE(is_pre_leased, false)) / COUNT(*) AS value
+    FROM rent_roll GROUP BY property, as_of
+
+delinquency_pct:
+  description: Past-due balances as % of monthly lease rent, occupied and notice units
+  sql: |
+    SELECT property, 'Delinquency' AS subject, as_of AS period,
+           100.0 * SUM(COALESCE(past_due, 0)) / NULLIF(SUM(lease_rent), 0) AS value
+    FROM rent_roll WHERE status IN ('occupied', 'notice') GROUP BY property, as_of
+
+loss_to_lease_pct:
+  description: Market rent minus lease rent, as % of market rent, occupied and notice units
+  sql: |
+    SELECT property, 'Loss to lease' AS subject, as_of AS period,
+           100.0 * SUM(market_rent - lease_rent) / NULLIF(SUM(market_rent), 0) AS value
+    FROM rent_roll WHERE status IN ('occupied', 'notice') AND lease_rent IS NOT NULL GROUP BY property, as_of
+
+expense_by_line:
+  description: Monthly T12 expense by GL line
+  sql: |
+    SELECT property, account_name AS subject, month AS period, SUM(amount) AS value
+    FROM t12 WHERE section = 'expense' GROUP BY property, account_name, month

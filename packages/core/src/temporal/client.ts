@@ -4,6 +4,7 @@ import { env } from "../config";
 /** Workflow type names shared by the client (web) and the worker. */
 export const WORKFLOWS = {
   scheduledRun: "scheduledRunWorkflow",
+  goal: "goalWorkflow",
 } as const;
 
 const globalForTemporal = globalThis as unknown as { __temporal?: Promise<Client> };

@@ -1,0 +1,127 @@
+import { isStepCount, Output, ToolLoopAgent } from "ai";
+import { z } from "zod";
+import { env } from "../config";
+import { db, findings, type Finding, type Goal } from "../db";
+import type { FindingVerdict, Investigation } from "../goals/types";
+import { addCost, analysisTools, costOf, DEFINITIONS, recordEvent } from "./shared";
+
+/** Below this annual impact a finding is not worth interrupting someone for. */
+export const MATERIALITY_USD_PER_YEAR = 5_000;
+/** A repeat is only news again if its impact moved by more than this. */
+const UPDATE_THRESHOLD = 0.2;
+const NOVELTY_DAYS = 30;
+
+const VerdictSchema = z.object({
+  verdict: z.enum(["approved", "rejected"]),
+  reason: z.string().describe("One or two sentences: what you recalculated and what you found"),
+  headline: z
+    .string()
+    .describe("At most 15 words with the key number, claiming no more than the numbers prove, e.g. '6 floor-1 2BRs vacant 46-61 days after pre-leases fell through'"),
+  body: z
+    .string()
+    .describe("Markdown for a busy asset manager reading on a phone: at most 4 short bullets of evidence (under 90 words total), then a line starting 'Next step:'. No headings."),
+  impactUsdPerYear: z
+    .number()
+    .describe("The annual impact you can stand behind: annualise only what recurs (lost rent continues; a one-time spike counts once)"),
+});
+
+export const fingerprintOf = (i: Pick<Investigation, "kind" | "property" | "subject">) =>
+  [i.kind, i.property, i.subject].map((part) => part.trim().toLowerCase().replace(/\s+/g, " ")).join("|");
+
+/**
+ * The critic: a separate agent told to find problems, because an agent checking its own work tends
+ * to agree with itself. Cheap checks run first in code (materiality, novelty, user feedback); the
+ * AI recalculates by a different path, looks for innocent explanations, and trims overclaiming.
+ */
+export async function critique(goal: Goal, investigations: Investigation[], memory: Finding[]): Promise<Finding[]> {
+  const confirmed = investigations.filter((i) => i.outcome === "confirmed");
+  return Promise.all(confirmed.map((investigation) => critiqueOne(goal, investigation, memory)));
+}
+
+async function critiqueOne(goal: Goal, investigation: Investigation, memory: Finding[]): Promise<Finding> {
+  const fingerprint = fingerprintOf(investigation);
+  const precheck = codeChecks(investigation, fingerprint, memory);
+  if (precheck) return save(goal, investigation, fingerprint, precheck.verdict, precheck.reason, investigation.headline, investigation.evidence);
+
+  const sql: string[] = [];
+  const agent = new ToolLoopAgent({
+    model: env().CHAT_MODEL,
+    instructions: `You are the critic in a portfolio patrol. Do not trust the investigator's SQL or wording. Before anything reaches a busy asset manager:
+1. Recalculate the key number independently with a different query path (e.g. from dates instead of a status column).
+2. Look for innocent explanations: renovation or down units, model units, an annual true-up or one-off invoice, a data quirk such as subtotal rows counted as units.
+3. Check the claims match the evidence; rewrite the headline so it claims no more than the numbers prove.
+4. Check the dollar figure: lost rent recurs monthly; a cost spike not shown to recur counts once, not x12. Correct it if needed.
+Reject if the number does not reproduce, an innocent explanation accounts for it, or the evidence is too thin. Otherwise approve.
+${DEFINITIONS}`,
+    tools: analysisTools(sql),
+    output: Output.object({ schema: VerdictSchema }),
+    stopWhen: isStepCount(6),
+    maxRetries: 1,
+  });
+  const result = await agent.generate({
+    prompt: `Finding to check (${investigation.property}, ${investigation.kind}, ~$${Math.round(investigation.impactUsdPerYear).toLocaleString("en-US")}/yr, confidence ${investigation.confidence}):
+${investigation.headline}
+
+Investigator's evidence:
+${investigation.evidence}
+
+Investigator's SQL:
+${investigation.sql.slice(-4).join("\n---\n")}`,
+  });
+  await addCost(goal.id, costOf(result));
+  const { verdict, reason, headline, body, impactUsdPerYear } = result.output;
+  return save(goal, { ...investigation, impactUsdPerYear }, fingerprint, verdict, reason, headline, body);
+}
+
+/** Materiality, novelty and user feedback: rules, not judgement, so they run in code. Exported for tests. */
+export function codeChecks(
+  investigation: Investigation,
+  fingerprint: string,
+  memory: Finding[],
+  now = new Date(),
+): { verdict: FindingVerdict; reason: string } | null {
+  if (investigation.impactUsdPerYear < MATERIALITY_USD_PER_YEAR) {
+    return { verdict: "suppressed", reason: `Below the $${MATERIALITY_USD_PER_YEAR.toLocaleString("en-US")}/yr materiality threshold.` };
+  }
+  const previous = memory.filter((f) => f.fingerprint === fingerprint);
+  const dismissed = previous.find((f) => f.feedback === "not_useful" || (f.feedback === "snoozed" && f.snoozedUntil && f.snoozedUntil > now));
+  if (dismissed) {
+    return { verdict: "suppressed", reason: dismissed.feedback === "snoozed" ? "Snoozed by the user." : "Marked not useful by the user." };
+  }
+  const recent = previous.find((f) => f.publishedAt && now.getTime() - f.publishedAt.getTime() < NOVELTY_DAYS * 86_400_000);
+  if (recent) {
+    const change = Math.abs(investigation.impactUsdPerYear - recent.impactUsdPerYear) / Math.max(recent.impactUsdPerYear, 1);
+    if (change <= UPDATE_THRESHOLD) {
+      return { verdict: "suppressed", reason: `Already reported on ${recent.publishedAt!.toISOString().slice(0, 10)}; impact changed only ${Math.round(change * 100)}%.` };
+    }
+  }
+  return null;
+}
+
+async function save(
+  goal: Goal,
+  investigation: Investigation,
+  fingerprint: string,
+  verdict: FindingVerdict,
+  reason: string,
+  headline: string,
+  body: string,
+): Promise<Finding> {
+  const [row] = await db()
+    .insert(findings)
+    .values({
+      goalId: goal.id,
+      fingerprint,
+      kind: investigation.kind,
+      property: investigation.property,
+      headline,
+      body,
+      impactUsdPerYear: investigation.impactUsdPerYear,
+      confidence: investigation.confidence,
+      verdict,
+      verdictReason: reason,
+    })
+    .returning();
+  await recordEvent(goal.id, { role: "critic", findingHeadline: headline, verdict, reason });
+  return row!;
+}

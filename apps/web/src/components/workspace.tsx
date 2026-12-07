@@ -12,7 +12,7 @@ import { usePolling } from "@/hooks/use-polling";
 import { formatDateTime } from "@/lib/format";
 import type { ChatSnapshot, ChatSummaryJson } from "@/lib/chats";
 import type { Scope } from "@/lib/scope";
-import type { NotificationJson, ScheduleJson, UploadJson } from "@/lib/types";
+import type { GoalJson, NotificationJson, ScheduleJson, UploadJson } from "@/lib/types";
 
 /**
  * Three resizable columns: data and focus on the left, chat in the middle,
@@ -24,6 +24,7 @@ export function Workspace() {
   const schedules = usePolling<ScheduleJson[]>("/api/schedules", 15_000);
   const inbox = usePolling<NotificationJson[]>("/api/inbox", 5_000);
   const chats = usePolling<ChatSummaryJson[]>("/api/chats", 60_000);
+  const goals = usePolling<GoalJson[]>("/api/goals", 3_000);
   const [scope, setScope] = useState<Scope>("all");
   const layout = useDefaultLayout({ id: "workspace-columns", onlySaveAfterUserInteractions: true });
 
@@ -100,6 +101,8 @@ export function Workspace() {
         <ActivityPanel
           schedules={schedules.data}
           inbox={inbox.data}
+          goals={goals.data}
+          onGoalsChange={() => void goals.refresh()}
           onSchedulesChange={() => void schedules.refresh()}
           onInboxChange={() => void inbox.refresh()}
           onAskFollowUp={askFollowUp}

@@ -8,3 +8,16 @@ export async function runScheduleActivity(scheduleId: string, context: RunContex
 export async function recordRunFailureActivity(scheduleId: string, context: RunContext, reason: string) {
   await recordRunFailure(scheduleId, context, reason);
 }
+
+// Goal engine (patrol and tasks): one activity per stage.
+export {
+  beginGoal,
+  completeGoal,
+  critiqueAndPublishStep,
+  failGoal,
+  investigateStep,
+  noSignalsStep,
+  planStep,
+  scanStep,
+  writeAndPublishStep,
+} from "@bubblegum/core/goal-runner";

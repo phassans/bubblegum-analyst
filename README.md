@@ -16,6 +16,8 @@ An AI analyst for multifamily asset managers. Upload rent rolls, T12s or any spr
 | **Send anywhere** | Any answer or inbox message can be sent to Teams or email from the web. |
 | **One inbox for everything sent** | The web inbox lists every delivery, whether it went to the web, Teams or email (e.g. a reminder set in Teams), with failures and their reasons. |
 | **Persistent chats** | Server-owned history, reopen by URL, file focus restored. |
+| **Patrol: agents that look for problems and push them** | Rules scan the data, a planner agent turns symptoms into hypotheses, investigator agents test them in parallel with SQL, a critic agent re-checks every number, and only new, material findings are pushed with a dollar figure. Useful / Not useful / Snooze feed the next cycle. |
+| **Long tasks from chat** | "Prepare a health report on Maple Court" is handed off (after you confirm the plan) to the same engine: parallel analysts, a writer, delivery to the inbox or Teams. Ask "how's my report going?" any time. |
 
 ## Architecture
 
@@ -74,6 +76,20 @@ flowchart LR
 - **Chat SDK for Teams.** The Bot Framework SDK is archived; Vercel's Chat SDK Teams adapter handles webhook auth, native DM streaming and proactive posts. The same agent serves web and Teams.
 - **Server-owned chat history.** The browser sends only the new message; history is loaded from Postgres and validated against current tool schemas.
 
+## Goal engine: patrol and tasks
+
+Chat is for quick answers. Anything long-running is a **goal** on one durable engine, `goalWorkflow` (apps/worker), with one Temporal activity per stage:
+
+| Stage | Kind | Patrol (standing goal) | Task (one-time goal from chat) |
+|---|---|---|---|
+| Scanner | Code | YAML rules in `packages/core/rules/` compare each metric with its own past, its trend, or its peers | — |
+| Planner | AI | Connects signals into at most 4 checkable hypotheses, skipping what users already heard or dismissed | Splits the goal into parallel sub-questions |
+| Investigators | AI, in parallel | Each proves or disproves one hypothesis with SQL and sizes it in dollars | Each answers one sub-question |
+| Critic / Writer | AI | Critic recalculates by a different path, looks for innocent explanations, corrects overclaimed dollars; materiality, novelty and feedback are checked in code first | Writer combines the answers using only their numbers |
+| Publisher | Code | Ranks by impact × confidence, sends at most 3, once, records fingerprints | Delivers the report |
+
+Guardrails: a model-spend cap per goal from AI Gateway's reported cost (patrol $1.50, task $1.00), step caps per agent, idempotent delivery, and a progress log in Postgres that the web app's **Goals** tab shows live. A typical patrol cycle takes about a minute and costs $0.20–0.50.
+
 ## Production next steps
 
 ### 1. Multi-tenancy: org first, then user (first priority)
@@ -89,9 +105,9 @@ Plan:
 
 Data access already goes through `catalog`, `chatStore` and `delivery/destinations`, so this is a change to those modules and one middleware, not every route.
 
-### 2. Patrol: agents that look for problems and push them
+### 2. Patrol and tasks: next steps
 
-Designed but not built today: a Temporal workflow that, when new data arrives, runs a rule-based **scanner** (YAML rules: vacancy jumps, R&M spikes vs trailing average, loss-to-lease on upcoming renewals), a **planner** that turns signals into hypotheses, parallel **investigators** that test them with SQL, a **critic** that rejects weak or artifact findings (the subtotal trap, annual true-ups), and a **publisher** that pushes only material findings to Teams with quiet hours and a daily cap. It reuses the agent tools, the sealed query engine and the delivery outbox.
+Built: one `goalWorkflow` on Temporal runs both (see "Goal engine" below). Next: start patrol automatically when new data is uploaded (a `newData` signal) and on a daily schedule; quiet hours and a per-user daily cap in the publisher; Teams cards with Show me / Not useful / Snooze buttons; a critic pass over task reports; rule-hit statistics that suggest threshold changes.
 
 ### 3. Other
 
@@ -108,7 +124,7 @@ Load only the tables a query names (done), read Parquet lazily via views (done),
 
 `sample-data/` contains a generator for **synthetic, deliberately messy** files (three properties, two rent-roll dates, three T12s; all fictional) with planted findings and an answer key.
 
-- `pnpm --filter @bubblegum/core test`: 73 ingestion tests against the answer key (unit counts, vacancy, delinquency with the subtotal trap, June expirations, T12 amounts, reconciliation, rejection of non-spreadsheets).
+- `pnpm --filter @bubblegum/core test`: 87 tests: ingestion against the answer key (unit counts, vacancy, delinquency with the subtotal trap, June expirations, T12 amounts, reconciliation, rejection of non-spreadsheets), schedule labels, Teams memory, and patrol's deterministic parts (rules, materiality and novelty checks, ranking).
 - `pnpm --filter @bubblegum/core eval`: asks the agent the 12 answer-key questions. Current result: 11/12 exact; the 12th is a follow-up question that is ambiguous when asked alone.
 - `pnpm --filter @bubblegum/core smoke`: end to end without the model: query the catalog, prove the sandbox blocks file access, multi-statement SQL and settings changes, and deliver a one-off scheduled message through Temporal.
 
@@ -125,6 +141,8 @@ packages/
     query/      sealed DuckDB, SQL guard, Parquet writer
     agent/      analyst agent, tools, instructions
     schedules/  cadence, service, Temporal engine, runner
+    goals/      goal service and types (web-safe): start, list, cancel, feedback
+    goal-runner/ scanner, planner, investigator, critic, writer, publisher (worker only)
     delivery/   outbox, destinations, email, share, web inbox
     chats/      web chat persistence
     teams/      Chat SDK bot, conversation memory

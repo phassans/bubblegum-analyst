@@ -1,8 +1,9 @@
 import { sql } from "drizzle-orm";
-import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { UIMessage } from "ai";
 import type { ColumnSpec, ReconciliationCheck, SourceFormat } from "../ingest/types";
 import type { Cadence, ScheduleAction } from "../schedules/types";
+import type { GoalEventDetail, GoalKind, GoalStatus, FindingVerdict, FindingFeedback } from "../goals/types";
 
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -70,11 +71,73 @@ export const schedules = pgTable("schedules", {
   createdAt: createdAt(),
 });
 
+/**
+ * A goal for the long-running agent engine. "patrol": the standing goal (find risks and
+ * inefficiencies and push what matters). "task": a one-time goal handed off from chat.
+ */
+export const goals = pgTable("goals", {
+  id: id(),
+  kind: text("kind").$type<GoalKind>().notNull(),
+  title: text("title").notNull(),
+  /** What to achieve, in plain words. */
+  goal: text("goal").notNull(),
+  status: text("status").$type<GoalStatus>().notNull().default("queued"),
+  destinationId: uuid("destination_id").references(() => destinations.id).notNull(),
+  /** The conversation that asked for it (tasks). */
+  ownerDestinationId: uuid("owner_destination_id").references(() => destinations.id),
+  /** Final report (tasks) or digest (patrol), as delivered. */
+  result: text("result"),
+  error: text("error"),
+  /** Model spend so far, from AI Gateway's per-call cost. */
+  costUsd: doublePrecision("cost_usd").notNull().default(0),
+  createdAt: createdAt(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+});
+
+/** Progress log for a goal: what each role did, shown live in the web UI. */
+export const goalEvents = pgTable(
+  "goal_events",
+  {
+    id: id(),
+    goalId: uuid("goal_id").references(() => goals.id, { onDelete: "cascade" }).notNull(),
+    detail: jsonb("detail").$type<GoalEventDetail>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("goal_events_by_goal").on(t.goalId, t.createdAt)],
+);
+
+/** A patrol finding after the critic: what was found, its dollar impact, and what users said about it. */
+export const findings = pgTable(
+  "findings",
+  {
+    id: id(),
+    goalId: uuid("goal_id").references(() => goals.id, { onDelete: "cascade" }).notNull(),
+    /** kind|property|subject: how "have we told them this already?" is answered. */
+    fingerprint: text("fingerprint").notNull(),
+    kind: text("kind").notNull(),
+    property: text("property").notNull(),
+    headline: text("headline").notNull(),
+    /** Markdown: evidence, numbers and what to do. */
+    body: text("body").notNull(),
+    impactUsdPerYear: doublePrecision("impact_usd_per_year").notNull(),
+    confidence: text("confidence").$type<"high" | "medium" | "low">().notNull(),
+    verdict: text("verdict").$type<FindingVerdict>().notNull(),
+    /** Why the critic rejected or suppressed it. */
+    verdictReason: text("verdict_reason"),
+    feedback: text("feedback").$type<FindingFeedback>(),
+    snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("findings_by_fingerprint").on(t.fingerprint, t.createdAt)],
+);
+
 /** Every message we send, whatever the channel: the web inbox and an audit log. */
 export const notifications = pgTable("notifications", {
   id: id(),
   destinationId: uuid("destination_id").references(() => destinations.id).notNull(),
   scheduleId: uuid("schedule_id").references(() => schedules.id),
+  goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
   /** Makes delivery idempotent when Temporal retries an activity. */
   idempotencyKey: text("idempotency_key").notNull().unique(),
   title: text("title").notNull(),
@@ -117,3 +180,6 @@ export type Destination = typeof destinations.$inferSelect;
 export type Schedule = typeof schedules.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type Chat = typeof chats.$inferSelect;
+export type Goal = typeof goals.$inferSelect;
+export type GoalEvent = typeof goalEvents.$inferSelect;
+export type Finding = typeof findings.$inferSelect;

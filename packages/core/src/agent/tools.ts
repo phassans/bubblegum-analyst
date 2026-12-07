@@ -4,6 +4,7 @@ import { ALL_DATA, catalog, profileTables } from "../catalog";
 import { isEmailConfigured } from "../config";
 import type { Destination } from "../db";
 import { isValidEmail, teamsDestinations, upsertDestination } from "../delivery";
+import { goalService } from "../goals";
 import { formatInZone, nextRun, type Cadence, type ScheduleAction, type ScheduleService } from "../schedules";
 import type { QueryResult } from "../query";
 import type { AgentContext } from "./context";
@@ -150,6 +151,62 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
             nextRun: s.nextRunAt ? formatInZone(new Date(s.nextRunAt), context.timezone) : null,
           })),
         ),
+    }),
+
+    start_task: tool({
+      description:
+        "Hand off a long or multi-step analysis (a property health report, a deep dive, a renewal-risk review) to background analysts. Runs in parallel in a few minutes and delivers a report. Only call after the user confirmed your plan.",
+      inputSchema: z.object({
+        title: z.string().describe("Short report title, e.g. 'Maple Court health report'"),
+        goal: z.string().describe("What the report must cover, in two or three sentences"),
+        deliverTo: DeliverToSchema,
+        email: z.string().optional(),
+      }),
+      execute: ({ title, goal, deliverTo, email }) =>
+        safely(async () => {
+          const destination = await resolveDestination(context, deliverTo, email);
+          const started = await goalService.start({ kind: "task", title, goal, destinationId: destination.id, ownerDestinationId: context.destination.id });
+          return { id: started.id, title: started.title, deliversTo: describeDestination(destination, context), expected: "about 1-3 minutes" };
+        }),
+    }),
+
+    task_status: tool({
+      description: "Status of background tasks and patrol runs started from this conversation (most recent first).",
+      inputSchema: z.object({}),
+      execute: () =>
+        safely(async () =>
+          (await goalService.list({ owner: context.destination.id, limit: 5 })).map((g) => ({
+            id: g.id,
+            kind: g.kind,
+            title: g.title,
+            status: g.status,
+            steps: g.events.length,
+            costUsd: Math.round(g.costUsd * 100) / 100,
+            started: formatInZone(g.createdAt, context.timezone),
+            result: g.status === "completed" ? g.result?.slice(0, 1500) : undefined,
+            error: g.error ?? undefined,
+          })),
+        ),
+    }),
+
+    cancel_task: tool({
+      description: "Cancel a running background task started from this conversation, by id.",
+      inputSchema: z.object({ id: z.string().uuid() }),
+      execute: ({ id }) => safely(async () => ({ cancelled: (await goalService.cancel(id, { owner: context.destination.id })).title })),
+    }),
+
+    run_patrol: tool({
+      description:
+        "Start a patrol cycle now: rules scan the latest data, analysts investigate what fired, a critic checks, and only new, material findings are pushed (to Teams if connected, else the web inbox).",
+      inputSchema: z.object({}),
+      execute: () =>
+        safely(async () => {
+          const started = await goalService.start({
+            ...(await goalService.patrolInput("asked in chat")),
+            ownerDestinationId: context.destination.id,
+          });
+          return { id: started.id, expected: "about 1-2 minutes; findings are pushed only if new and material" };
+        }),
     }),
 
     cancel_schedule: tool({

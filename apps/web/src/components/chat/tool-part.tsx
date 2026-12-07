@@ -88,4 +88,8 @@ const TOOL_LABELS: Record<string, string> = {
   create_schedule: "Creating schedule",
   list_schedules: "Listing schedules",
   cancel_schedule: "Cancelling schedule",
+  start_task: "Handing off to background analysts",
+  task_status: "Checking background tasks",
+  cancel_task: "Cancelling task",
+  run_patrol: "Starting patrol",
 };

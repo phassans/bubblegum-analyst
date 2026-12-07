@@ -4,6 +4,8 @@
  */
 import type { TableInfo, UploadInfo, UploadPreview } from "@bubblegum/core/catalog";
 import type { InboxItem } from "@bubblegum/core/delivery";
+import type { Finding, GoalEvent } from "@bubblegum/core/db";
+import type { GoalView } from "@bubblegum/core/goals";
 import type { ScheduleView } from "@bubblegum/core/schedules";
 
 type Json<T> = { [K in keyof T]: T[K] extends Date ? string : T[K] extends Date | null ? string | null : T[K] };
@@ -12,6 +14,9 @@ export type UploadJson = Json<UploadInfo>;
 export type TableJson = TableInfo;
 export type ScheduleJson = Json<ScheduleView>;
 export type NotificationJson = Json<InboxItem>;
+export type GoalEventJson = Json<GoalEvent>;
+export type FindingJson = Json<Finding>;
+export type GoalJson = Omit<Json<GoalView>, "events" | "findings"> & { events: GoalEventJson[]; findings: FindingJson[] };
 
 export interface UploadResult {
   fileName: string;

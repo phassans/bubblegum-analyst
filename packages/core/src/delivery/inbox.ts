@@ -1,6 +1,7 @@
 import { desc, eq, isNull } from "drizzle-orm";
 import { env } from "../config";
-import { db, destinations, notifications, schedules, type Destination, type Notification, type ScheduleStatus } from "../db";
+import { db, destinations, goals, notifications, schedules, type Destination, type Notification, type ScheduleStatus } from "../db";
+import type { GoalKind } from "../goals/types";
 import { describeCadence } from "../schedules/cadence";
 import type { ScheduleAction } from "../schedules/types";
 
@@ -15,8 +16,9 @@ export interface InboxItem extends Notification {
     label: string;
     status: "delivered" | "failed" | "sending";
   };
-  /** "schedule": a reminder, report or alert. "shared": an answer sent with Send from chat or the inbox. */
-  origin: "schedule" | "shared";
+  /** "schedule": a reminder, report or alert. "goal": a patrol digest or task report. "shared": sent with Send. */
+  origin: "schedule" | "goal" | "shared";
+  goal: { id: string; kind: GoalKind; title: string } | null;
   source: {
     scheduleId: string;
     title: string;
@@ -29,22 +31,24 @@ export interface InboxItem extends Notification {
 /** Latest deliveries to any destination that the user has not cleared, newest first. */
 export async function listInbox(limit = 50): Promise<InboxItem[]> {
   const rows = await db()
-    .select({ notification: notifications, destination: destinations, schedule: schedules })
+    .select({ notification: notifications, destination: destinations, schedule: schedules, goal: goals })
     .from(notifications)
     .innerJoin(destinations, eq(destinations.id, notifications.destinationId))
     .leftJoin(schedules, eq(schedules.id, notifications.scheduleId))
+    .leftJoin(goals, eq(goals.id, notifications.goalId))
     .where(isNull(notifications.dismissedAt))
     .orderBy(desc(notifications.createdAt))
     .limit(limit);
 
-  return rows.map(({ notification, destination, schedule }) => ({
+  return rows.map(({ notification, destination, schedule, goal }) => ({
     ...notification,
     delivery: {
       kind: destination.kind,
       label: destination.kind === "web" ? "Web inbox" : destination.kind === "teams" ? "Teams" : destination.address,
       status: notification.deliveredAt ? "delivered" : notification.error ? "failed" : "sending",
     },
-    origin: schedule ? "schedule" : "shared",
+    origin: schedule ? "schedule" : goal ? "goal" : "shared",
+    goal: goal ? { id: goal.id, kind: goal.kind, title: goal.title } : null,
     source: schedule
       ? {
           scheduleId: schedule.id,

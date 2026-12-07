@@ -8,6 +8,7 @@ export interface OutboundMessage {
   /** Markdown. */
   body: string;
   scheduleId?: string;
+  goalId?: string;
   /** Same key, same message: retries never double-send. */
   idempotencyKey: string;
 }
@@ -35,6 +36,7 @@ export async function deliver(destination: Destination, message: OutboundMessage
     .values({
       destinationId: destination.id,
       scheduleId: message.scheduleId,
+      goalId: message.goalId,
       idempotencyKey: message.idempotencyKey,
       title: message.title,
       body: message.body,
