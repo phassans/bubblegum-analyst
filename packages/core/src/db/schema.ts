@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { UIMessage } from "ai";
 import type { ColumnSpec, ReconciliationCheck, SourceFormat } from "../ingest/types";
 import type { Cadence, ScheduleAction } from "../schedules/types";
@@ -134,6 +134,18 @@ export const findings = pgTable(
   (t) => [index("findings_by_fingerprint").on(t.fingerprint, t.createdAt)],
 );
 
+/**
+ * Patrol rules changed in the web app, on top of the reviewed YAML defaults in packages/core/rules:
+ * an override of a default rule (on/off, thresholds) or a whole custom rule built from an existing metric.
+ */
+export const ruleSettings = pgTable("rule_settings", {
+  name: text("name").primaryKey(),
+  custom: boolean("custom").notNull().default(false),
+  /** Custom: the full rule. Default: only the fields that differ (enabled, when, severity). */
+  definition: jsonb("definition").$type<Record<string, unknown>>().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Every message we send, whatever the channel: the web inbox and an audit log. */
 export const notifications = pgTable("notifications", {
   id: id(),
@@ -185,3 +197,4 @@ export type Chat = typeof chats.$inferSelect;
 export type Goal = typeof goals.$inferSelect;
 export type GoalEvent = typeof goalEvents.$inferSelect;
 export type Finding = typeof findings.$inferSelect;
+export type RuleSetting = typeof ruleSettings.$inferSelect;

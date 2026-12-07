@@ -116,6 +116,22 @@ export const goalService = {
     return row;
   },
 
+  /**
+   * What patrol currently stands behind: approved findings from the last 30 days, the latest per problem
+   * (fingerprint), newest first. Includes ones with feedback so the page can show their state.
+   */
+  async openFindings(days = 30): Promise<Finding[]> {
+    const since = new Date(Date.now() - days * 86_400_000);
+    const rows = await db()
+      .select()
+      .from(findings)
+      .where(and(gte(findings.createdAt, since), eq(findings.verdict, "approved")))
+      .orderBy(desc(findings.createdAt));
+    const latest = new Map<string, Finding>();
+    for (const f of rows) if (!latest.has(f.fingerprint)) latest.set(f.fingerprint, f);
+    return [...latest.values()].sort((a, b) => b.impactUsdPerYear - a.impactUsdPerYear);
+  },
+
   /** Recent findings with feedback: the memory patrol plans with and the novelty check uses. */
   async recentFindings(days = 60): Promise<Finding[]> {
     const since = new Date(Date.now() - days * 86_400_000);

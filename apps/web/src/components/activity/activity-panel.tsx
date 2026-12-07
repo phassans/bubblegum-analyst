@@ -1,8 +1,8 @@
 "use client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { GoalJson, NotificationJson, ScheduleJson } from "@/lib/types";
-import { GoalList } from "./goal-list";
+import { PatrolStatusCard } from "@/components/patrol/patrol-status-card";
+import type { FindingJson, GoalJson, NotificationJson, ScheduleJson } from "@/lib/types";
 import { InboxList } from "./inbox-list";
 import { ScheduleList } from "./schedule-list";
 
@@ -10,22 +10,21 @@ interface ActivityPanelProps {
   schedules: ScheduleJson[] | undefined;
   inbox: NotificationJson[] | undefined;
   goals: GoalJson[] | undefined;
-  onGoalsChange: () => void;
+  findings: FindingJson[] | undefined;
   onSchedulesChange: () => void;
   onInboxChange: () => void;
   onAskFollowUp: (message: NotificationJson) => void;
 }
 
-/** Right column: what will be sent (schedules), long-running work (goals: patrol and tasks), and what has been sent (inbox). */
-export function ActivityPanel({ schedules, inbox, goals, onGoalsChange, onSchedulesChange, onInboxChange, onAskFollowUp }: ActivityPanelProps) {
+/** Right column: patrol at a glance, what will be sent (schedules), and what has been sent (inbox). */
+export function ActivityPanel({ schedules, inbox, goals, findings, onSchedulesChange, onInboxChange, onAskFollowUp }: ActivityPanelProps) {
   const active = (schedules ?? []).filter((s) => s.status === "active");
-  const running = (goals ?? []).filter((g) => g.status === "running" || g.status === "queued");
   return (
     <Tabs defaultValue="schedules" className="flex h-full flex-col gap-0">
-      <div className="px-4 pt-4 pb-3">
+      <div className="space-y-3 px-4 pt-4 pb-3">
+        <PatrolStatusCard goals={goals} findings={findings} />
         <TabsList className="w-full">
           <TabsTrigger value="schedules">Schedules{active.length > 0 && <Count n={active.length} />}</TabsTrigger>
-          <TabsTrigger value="goals">Goals{running.length > 0 && <Count n={running.length} />}</TabsTrigger>
           <TabsTrigger value="inbox">Inbox{inbox && inbox.length > 0 && <Count n={inbox.length} />}</TabsTrigger>
         </TabsList>
       </div>
@@ -34,7 +33,6 @@ export function ActivityPanel({ schedules, inbox, goals, onGoalsChange, onSchedu
           <TabsContent value="schedules">
             {schedules && <ScheduleList schedules={schedules} onChange={onSchedulesChange} />}
           </TabsContent>
-          <TabsContent value="goals">{goals && <GoalList goals={goals} onChange={onGoalsChange} />}</TabsContent>
           <TabsContent value="inbox">
             {inbox && (
               <InboxList

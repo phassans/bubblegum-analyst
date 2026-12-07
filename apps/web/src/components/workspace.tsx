@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { ActivityPanel } from "@/components/activity/activity-panel";
+import { AppNav } from "@/components/app-nav";
 import { ChatHistory } from "@/components/chat/chat-history";
 import { ChatPanel } from "@/components/chat/chat-panel";
 import { DataPanel } from "@/components/data/data-panel";
@@ -12,7 +13,7 @@ import { usePolling } from "@/hooks/use-polling";
 import { formatDateTime } from "@/lib/format";
 import type { ChatSnapshot, ChatSummaryJson } from "@/lib/chats";
 import type { Scope } from "@/lib/scope";
-import type { GoalJson, NotificationJson, ScheduleJson, UploadJson } from "@/lib/types";
+import type { FindingJson, GoalJson, NotificationJson, ScheduleJson, UploadJson } from "@/lib/types";
 
 /**
  * Three resizable columns: data and focus on the left, chat in the middle,
@@ -24,7 +25,8 @@ export function Workspace() {
   const schedules = usePolling<ScheduleJson[]>("/api/schedules", 15_000);
   const inbox = usePolling<NotificationJson[]>("/api/inbox", 5_000);
   const chats = usePolling<ChatSummaryJson[]>("/api/chats", 60_000);
-  const goals = usePolling<GoalJson[]>("/api/goals", 3_000);
+  const goals = usePolling<GoalJson[]>("/api/goals", 5_000);
+  const findings = usePolling<FindingJson[]>("/api/patrol/findings", 30_000);
   const [scope, setScope] = useState<Scope>("all");
   const layout = useDefaultLayout({ id: "workspace-columns", onlySaveAfterUserInteractions: true });
 
@@ -52,9 +54,8 @@ export function Workspace() {
   return (
     <ResizablePanelGroup orientation="horizontal" defaultLayout={layout.defaultLayout} onLayoutChanged={layout.onLayoutChanged} className="bg-background">
       <ResizablePanel id="data" defaultSize="20" minSize="14" maxSize="40" className="flex flex-col bg-muted/30">
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-          <span className="flex size-6 items-center justify-center rounded-md bg-primary text-[11px] font-bold text-primary-foreground">B</span>
-          <span className="truncate text-sm font-semibold tracking-tight">BubbleGum Analyst</span>
+        <div className="flex h-14 shrink-0 items-center border-b px-4">
+          <AppNav />
         </div>
         <div className="min-h-0 flex-1">
           <DataPanel uploads={uploads.data} scope={scope} onScopeChange={setScope} onDataChanged={() => void uploads.refresh()} />
@@ -90,6 +91,7 @@ export function Workspace() {
             onTurnFinished={() => {
               void schedules.refresh();
               void chats.refresh();
+              void goals.refresh();
             }}
           />
         )}
@@ -102,7 +104,7 @@ export function Workspace() {
           schedules={schedules.data}
           inbox={inbox.data}
           goals={goals.data}
-          onGoalsChange={() => void goals.refresh()}
+          findings={findings.data}
           onSchedulesChange={() => void schedules.refresh()}
           onInboxChange={() => void inbox.refresh()}
           onAskFollowUp={askFollowUp}

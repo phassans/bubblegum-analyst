@@ -7,28 +7,17 @@ import { Markdown } from "@/components/chat/markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { money, progressOf } from "@/lib/goals";
 import { GOAL_KINDS } from "@/lib/schedule-kinds";
 import type { Investigation } from "@bubblegum/core/goals";
 import type { FindingJson, GoalJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { DeliveryBadge } from "./delivery-badge";
-import { StatusBadge } from "./goal-list";
+import { DeliveryBadge } from "@/components/activity/delivery-badge";
+import { StatusBadge } from "./run-card";
 
 /** One patrol cycle or task, role by role: what each agent did, what the critic decided, what went out. */
-export function GoalDialog({ goal, onClose, onChange }: { goal: GoalJson | null; onClose: () => void; onChange: () => void }) {
-  return (
-    <Dialog open={goal !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex max-h-[88vh] flex-col gap-0 p-0 sm:max-w-3xl" onOpenAutoFocus={(event) => event.preventDefault()}>
-        {goal && <Body goal={goal} onChange={onChange} />}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Body({ goal, onChange }: { goal: GoalJson; onChange: () => void }) {
+export function RunDetail({ goal, onChange }: { goal: GoalJson; onChange: () => void }) {
   const kind = GOAL_KINDS[goal.kind];
   const Icon = kind.icon;
   const p = progressOf(goal);
@@ -42,32 +31,30 @@ function Body({ goal, onChange }: { goal: GoalJson; onChange: () => void }) {
   }
 
   return (
-    <>
-      <DialogHeader className="border-b px-6 pt-5 pb-4">
+    <div>
+      <header className="border-b px-6 pt-5 pb-4">
         <div className="flex items-start gap-3 pr-6">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Icon className="size-4" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <DialogTitle className="truncate">{goal.title}</DialogTitle>
+              <h2 className="truncate text-base font-semibold">{goal.title}</h2>
               <StatusBadge status={goal.status} />
             </div>
-            <DialogDescription asChild>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <span>Started {formatDateTime(goal.createdAt)} · {timeAgo(goal.createdAt)}</span>
                 <span aria-hidden>·</span>
                 <span className="tabular-nums">Model spend ${goal.costUsd.toFixed(2)}</span>
                 <span aria-hidden>·</span>
                 <DeliveryBadge delivery={goal.delivery} />
-              </div>
-            </DialogDescription>
+            </div>
           </div>
         </div>
         {goal.kind === "task" && <p className="mt-3 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">{goal.goal}</p>}
-      </DialogHeader>
+      </header>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <div className="space-y-5 px-6 py-5">
         {goal.kind === "patrol" && (
           <Stage icon={<ScanSearch className="size-3.5" />} title="Scanner" note="Code rules, no AI" done={p.signals !== null} live={live}>
             {p.signals && (p.signals.length === 0 ? (
@@ -159,13 +146,13 @@ function Body({ goal, onChange }: { goal: GoalJson; onChange: () => void }) {
       </div>
 
       {live && (
-        <DialogFooter className="border-t px-6 py-3">
+        <footer className="flex justify-end border-t px-6 py-3">
           <Button variant="outline" size="sm" onClick={() => void cancel()}>
             Cancel run
           </Button>
-        </DialogFooter>
+        </footer>
       )}
-    </>
+    </div>
   );
 }
 
@@ -242,7 +229,7 @@ function VerdictBadge({ verdict }: { verdict: FindingJson["verdict"] }) {
   return <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", style)}>{label}</span>;
 }
 
-function FindingCard({ finding, onChange }: { finding: FindingJson; onChange: () => void }) {
+export function FindingCard({ finding, onChange, source }: { finding: FindingJson; onChange: () => void; source?: string }) {
   const [busy, setBusy] = useState(false);
   async function send(feedback: "useful" | "not_useful" | "snoozed") {
     setBusy(true);
@@ -261,10 +248,11 @@ function FindingCard({ finding, onChange }: { finding: FindingJson; onChange: ()
       <div className="flex items-start gap-2">
         <VerdictBadge verdict={finding.verdict} />
         <p className="min-w-0 flex-1 text-sm font-medium">
-          {finding.property}: {finding.headline}
+          {finding.headline.toLowerCase().startsWith(finding.property.toLowerCase()) ? finding.headline : `${finding.property}: ${finding.headline}`}
         </p>
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{money(finding.impactUsdPerYear)}/yr</span>
       </div>
+      {source && <p className="mt-1 text-[11px] text-muted-foreground">{source}</p>}
       {finding.verdict === "approved" ? (
         <div className="mt-2 text-xs">
           <Markdown>{finding.body}</Markdown>

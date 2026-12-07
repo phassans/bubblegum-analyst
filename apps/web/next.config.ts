@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   // only follows the .node file, so ship the whole platform package with every route.
   outputFileTracingIncludes: {
     "/**": ["../../node_modules/.pnpm/@duckdb+node-bindings-linux-x64@*/node_modules/@duckdb/node-bindings-linux-x64/**"],
+    // Patrol's reviewed default rules, read at runtime by the Rules page.
+    "/api/patrol/**": ["../../packages/core/rules/*.yaml"],
   },
 };
 

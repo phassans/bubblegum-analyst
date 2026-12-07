@@ -1,76 +1,15 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Loader2, Radar, Square, XCircle } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { AlertTriangle, CheckCircle2, Loader2, Square, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { timeAgo } from "@/lib/format";
 import { money, stageOf } from "@/lib/goals";
 import { GOAL_KINDS } from "@/lib/schedule-kinds";
 import type { GoalJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { DeliveryBadge } from "./delivery-badge";
-import { GoalDialog } from "./goal-dialog";
-import { EmptyHint } from "./schedule-list";
+import { DeliveryBadge } from "@/components/activity/delivery-badge";
 
-/** Long-running work: patrol cycles and tasks handed off from chat, with live progress. */
-export function GoalList({ goals, onChange }: { goals: GoalJson[]; onChange: () => void }) {
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
-  const open = goals.find((g) => g.id === openId) ?? null;
-  const running = goals.some((g) => g.kind === "patrol" && (g.status === "running" || g.status === "queued"));
-
-  async function runPatrol() {
-    setStarting(true);
-    try {
-      const response = await fetch("/api/goals", { method: "POST" });
-      if (!response.ok) throw new Error((await response.json()).error ?? "Could not start patrol");
-      const goal = (await response.json()) as GoalJson;
-      toast.success("Patrol started: scanning the latest data");
-      onChange();
-      setOpenId(goal.id);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
-    } finally {
-      setStarting(false);
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="rounded-lg border bg-muted/30 p-3">
-        <div className="flex items-start gap-2.5">
-          <Radar className="mt-0.5 size-4 shrink-0 text-primary" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">Patrol</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              Rules scan the latest data, AI analysts investigate what fired in parallel, a critic re-checks every number, and only new, material findings are pushed.
-            </p>
-          </div>
-        </div>
-        <Button size="sm" className="mt-3 w-full" onClick={() => void runPatrol()} disabled={starting || running}>
-          {starting || running ? <Loader2 className="size-3.5 animate-spin" /> : <Radar className="size-3.5" />}
-          {running ? "Patrol running…" : "Run patrol now"}
-        </Button>
-      </div>
-
-      {goals.length === 0 ? (
-        <EmptyHint>No runs yet. Run patrol, or ask in chat for a long report, e.g. “prepare a health report on Maple Court”.</EmptyHint>
-      ) : (
-        <ul className="space-y-2">
-          {goals.map((goal) => (
-            <GoalCard key={goal.id} goal={goal} onOpen={() => setOpenId(goal.id)} />
-          ))}
-        </ul>
-      )}
-
-      <GoalDialog goal={open} onClose={() => setOpenId(null)} onChange={onChange} />
-    </div>
-  );
-}
-
-function GoalCard({ goal, onOpen }: { goal: GoalJson; onOpen: () => void }) {
+export function RunCard({ goal, onOpen, selected = false }: { goal: GoalJson; onOpen: () => void; selected?: boolean }) {
   const kind = GOAL_KINDS[goal.kind];
   const Icon = kind.icon;
   const live = goal.status === "running" || goal.status === "queued";
@@ -84,6 +23,7 @@ function GoalCard({ goal, onOpen }: { goal: GoalJson; onOpen: () => void }) {
         className={cn(
           "w-full rounded-lg border bg-card p-3 text-left transition-colors hover:bg-accent/50",
           !live && goal.status !== "completed" && "bg-muted/40",
+          selected && "border-primary/50 bg-primary/5 ring-1 ring-primary/20 hover:bg-primary/5",
         )}
       >
         <div className="flex items-start gap-2.5">

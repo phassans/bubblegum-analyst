@@ -88,6 +88,8 @@ Chat is for quick answers. Anything long-running is a **goal** on one durable en
 | Critic / Writer | AI | Critic recalculates by a different path, looks for innocent explanations, corrects overclaimed dollars; materiality, novelty and feedback are checked in code first | Writer combines the answers using only their numbers |
 | Publisher | Code | Ranks by impact × confidence, sends at most 3, once, records fingerprints | Delivers the report |
 
+The **Patrol** page (`/patrol`) has three tabs: **Findings** (open findings across runs, with Useful / Not useful / Snooze), **Runs** (every patrol cycle and task, role by role), and **Rules**. Rules are reviewed YAML defaults in `packages/core/rules/`; the Rules tab can turn them on or off, change thresholds and severity, and add rules over the existing metrics. Those changes are stored in Postgres on top of the defaults (`rule_settings`) and used from the next run; new metrics (SQL) still go through code review. Each rule shows how many distinct problems it flagged in the last 30 days and how many the critic confirmed.
+
 Guardrails: a model-spend cap per goal from AI Gateway's reported cost (patrol $1.50, task $1.00), step caps per agent, idempotent delivery, and a progress log in Postgres that the web app's **Goals** tab shows live. A typical patrol cycle takes about a minute and costs $0.20–0.50.
 
 ## Production next steps
@@ -142,7 +144,8 @@ packages/
     agent/      analyst agent, tools, instructions
     schedules/  cadence, service, Temporal engine, runner
     goals/      goal service and types (web-safe): start, list, cancel, feedback
-    goal-runner/ scanner, planner, investigator, critic, writer, publisher (worker only)
+    goal-runner/ planner, investigator, critic, writer, publisher (worker only)
+    rules/      patrol rule engine, YAML defaults loader, rule settings and stats
     delivery/   outbox, destinations, email, share, web inbox
     chats/      web chat persistence
     teams/      Chat SDK bot, conversation memory

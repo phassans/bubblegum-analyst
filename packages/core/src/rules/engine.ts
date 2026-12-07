@@ -1,50 +1,39 @@
-import { readFileSync } from "node:fs";
-import { parse } from "yaml";
 import { z } from "zod";
 import { catalog } from "../catalog";
 import type { Signal } from "../goals/types";
 
 /**
- * The scanner: plain code, no AI. Rules are data (rules/*.yaml) so they can be read and
- * contributed without touching the engine. Metrics say how a number is computed; rules say
- * when that number is a problem, comparing it with its own past, its own trend, or its peers.
+ * The rule engine: plain code, no AI. Metrics say how a number is computed (engineer-reviewed SQL);
+ * rules say when that number is a problem, comparing it with its own past, its own trend, or its peers.
  */
 
-const Threshold = z.object({ gt: z.number().optional(), lt: z.number().optional() });
+export const ThresholdSchema = z.object({ gt: z.number().optional(), lt: z.number().optional() });
 
-const MetricSchema = z.object({ description: z.string(), sql: z.string().min(1) });
-const RuleSchema = z.object({
-  name: z.string().regex(/^[a-z_]+$/),
+export const MetricSchema = z.object({ description: z.string(), sql: z.string().min(1) });
+
+export const RuleSchema = z.object({
+  name: z.string().regex(/^[a-z][a-z0-9_]*$/, "lowercase letters, digits and _"),
   metric: z.string(),
   compare: z.enum(["previous_version", "trailing_avg", "portfolio_peers"]),
   window: z.number().int().positive().default(3),
   when: z.object({
-    change_points: Threshold.optional(),
-    change_pct: Threshold.optional(),
-    ratio: Threshold.optional(),
-    value: Threshold.optional(),
+    change_points: ThresholdSchema.optional(),
+    change_pct: ThresholdSchema.optional(),
+    ratio: ThresholdSchema.optional(),
+    value: ThresholdSchema.optional(),
   }),
   severity: z.enum(["high", "medium"]),
-  label: z.string(),
+  label: z.string().min(1),
+  enabled: z.boolean().default(true),
 });
 
+export type Threshold = z.infer<typeof ThresholdSchema>;
 export type Metric = z.infer<typeof MetricSchema>;
 export type Rule = z.infer<typeof RuleSchema>;
+export type RuleInput = z.input<typeof RuleSchema>;
 export interface RuleSet {
   metrics: Record<string, Metric>;
   rules: Rule[];
-}
-
-const RULES_DIR = new URL("../../rules/", import.meta.url);
-
-/** Load and validate the rule files; a bad file fails loudly with the field that is wrong. */
-export function loadRuleSet(dir: URL = RULES_DIR): RuleSet {
-  const metrics = z.record(z.string(), MetricSchema).parse(parse(readFileSync(new URL("metrics.yaml", dir), "utf8")));
-  const rules = z.array(RuleSchema).parse(parse(readFileSync(new URL("rules.yaml", dir), "utf8")));
-  for (const rule of rules) {
-    if (!metrics[rule.metric]) throw new Error(`Rule ${rule.name} references unknown metric ${rule.metric}`);
-  }
-  return { metrics, rules };
 }
 
 export interface MetricPoint {
@@ -54,16 +43,17 @@ export interface MetricPoint {
   value: number;
 }
 
-/** Compute each metric once (a metric whose tables are not loaded yields nothing), then apply every rule. */
-export async function scan(ruleSet: RuleSet = loadRuleSet()): Promise<Signal[]> {
+/** Compute each metric once (a metric whose tables are not loaded yields nothing), then apply every enabled rule. */
+export async function scan(ruleSet: RuleSet): Promise<Signal[]> {
   const tables = new Set((await catalog.listTables()).map((t) => t.name));
+  const enabled = ruleSet.rules.filter((r) => r.enabled);
   const points = new Map<string, MetricPoint[]>();
-  for (const name of new Set(ruleSet.rules.map((r) => r.metric))) {
-    const metric = ruleSet.metrics[name]!;
-    if (!referencedTables(metric.sql).every((t) => tables.has(t))) continue;
+  for (const name of new Set(enabled.map((r) => r.metric))) {
+    const metric = ruleSet.metrics[name];
+    if (!metric || !referencedTables(metric.sql).every((t) => tables.has(t))) continue;
     points.set(name, await computeMetric(metric.sql));
   }
-  return ruleSet.rules.flatMap((rule) => evaluateRule(rule, points.get(rule.metric) ?? []));
+  return enabled.flatMap((rule) => evaluateRule(rule, points.get(rule.metric) ?? []));
 }
 
 async function computeMetric(sql: string): Promise<MetricPoint[]> {
@@ -135,7 +125,7 @@ function signal(rule: Rule, point: MetricPoint, baseline: number, comparison: st
   };
 }
 
-function matches(threshold: z.infer<typeof Threshold> | undefined, value: number): boolean {
+function matches(threshold: Threshold | undefined, value: number): boolean {
   if (!threshold) return true;
   if (threshold.gt !== undefined && !(value > threshold.gt)) return false;
   if (threshold.lt !== undefined && !(value < threshold.lt)) return false;

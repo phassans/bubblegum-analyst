@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Finding } from "../src/db";
-import { codeChecks, evaluateRule, fingerprintOf, loadRuleSet, rankFindings, type MetricPoint } from "../src/goal-runner";
+import { codeChecks, fingerprintOf, rankFindings } from "../src/goal-runner";
+import { evaluateRule, loadDefaultRuleSet, type MetricPoint } from "../src/rules";
 import type { Investigation } from "../src/goals";
 
-const rules = loadRuleSet();
+const rules = loadDefaultRuleSet();
 const rule = (name: string) => rules.rules.find((r) => r.name === name)!;
 const point = (property: string, period: string, value: number, subject = "Vacancy"): MetricPoint => ({ property, subject, period, value });
 

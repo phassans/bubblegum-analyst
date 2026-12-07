@@ -7,7 +7,7 @@ import { critique } from "./critic";
 import { investigate } from "./investigator";
 import { plan } from "./planner";
 import { publishFindings, publishReport } from "./publisher";
-import { scan } from "./scanner";
+import { effectiveRuleSet, scan } from "../rules";
 import { loadGoal, overBudget, recordEvent } from "./shared";
 import { writeReport } from "./writer";
 
@@ -23,7 +23,7 @@ export async function beginGoal(goalId: string): Promise<GoalKind> {
 }
 
 export async function scanStep(goalId: string): Promise<Signal[]> {
-  const signals = await scan();
+  const signals = await scan(await effectiveRuleSet());
   await recordEvent(goalId, { role: "scanner", signals });
   return signals;
 }
