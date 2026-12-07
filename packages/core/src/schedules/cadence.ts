@@ -46,7 +46,10 @@ export function describeCadence(cadence: Cadence, fallbackTimezone = "UTC"): str
     return Number.isNaN(at.getTime()) ? "One-time" : `One-time · ${formatInZone(at, fallbackTimezone)}`;
   }
   const zone = zoneAbbreviation(cadence.timezone);
-  const [minute, hour, dayOfMonth, month, dayOfWeek] = cadence.cron.trim().split(/\s+/);
+  const fields = cadence.cron.trim().split(/\s+/);
+  // Only standard five-field crons are put into words; seconds or year fields fall back to the expression.
+  if (fields.length !== 5) return `Cron ${cadence.cron} (${zone})`;
+  const [minute, hour, dayOfMonth, month, dayOfWeek] = fields;
   const everyMinutes = minute?.match(/^\*\/(\d+)$/);
   if (everyMinutes && hour === "*" && dayOfMonth === "*" && month === "*" && dayOfWeek === "*") {
     return `Every ${everyMinutes[1]} minutes`;

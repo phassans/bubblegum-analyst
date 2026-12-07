@@ -27,9 +27,11 @@ interface ChatPanelProps {
   onTurnFinished?: () => void;
   /** Sent once when the panel mounts, e.g. a follow-up about an inbox message. */
   initialPrompt?: string;
+  /** Called once the initial prompt is sent, so the parent can forget it. */
+  onInitialPromptSent?: () => void;
 }
 
-export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, fileCount, onResetScope, onTurnFinished, initialPrompt }: ChatPanelProps) {
+export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, fileCount, onResetScope, onTurnFinished, initialPrompt, onInitialPromptSent }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const [transport] = useState(
@@ -58,7 +60,8 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
     if (!initialPrompt || seeded.current) return;
     seeded.current = true;
     void sendMessage({ text: initialPrompt }, { body: scopeToRequest(scope) });
-  }, [initialPrompt, sendMessage, scope]);
+    onInitialPromptSent?.();
+  }, [initialPrompt, sendMessage, scope, onInitialPromptSent]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });

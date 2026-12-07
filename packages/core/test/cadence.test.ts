@@ -15,6 +15,7 @@ describe("describeCadence", () => {
 
   it("falls back to the expression for unusual cadences", () => {
     expect(cron("0 9 * 1 1")).toBe("Cron 0 9 * 1 1 (UTC)");
+    expect(cron("0 0 9 * * 1")).toBe("Cron 0 0 9 * * 1 (UTC)");
   });
 
   it("describes one-time runs in the given zone", () => {

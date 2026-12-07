@@ -156,6 +156,8 @@ pnpm deploy:web      # Next.js app (project root apps/web, uses apps/web/vercel.
 pnpm deploy:worker   # Temporal worker as a Vercel Daemon (root vercel.json + Dockerfile.worker)
 ```
 
+Schema changes are applied with `pnpm db:push` (Drizzle) against the production `DATABASE_URL` **before** deploying, since both the web app and the worker read the new columns.
+
 The web deploy passes `--local-config apps/web/vercel.json` explicitly: the root `vercel.json` belongs to the worker project, and the CLI otherwise applies it to whichever project is deploying.
 
 - **Vercel:** project root `apps/web`. Add Neon Postgres and a private Blob store from the Marketplace; set the variables from `.env.example`.

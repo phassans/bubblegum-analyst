@@ -41,6 +41,8 @@ export function Workspace() {
     return startNew();
   }
 
+  const clearSeed = useCallback(() => setSeed(null), []);
+
   function askFollowUp(message: NotificationJson) {
     const chatId = newChat();
     setSeed({ chatId, prompt: followUpPrompt(message) });
@@ -83,6 +85,7 @@ export function Workspace() {
             fileCount={uploads.data?.length ?? 0}
             onResetScope={() => setScope("all")}
             initialPrompt={seed?.chatId === session.id ? seed.prompt : undefined}
+            onInitialPromptSent={clearSeed}
             onTurnFinished={() => {
               void schedules.refresh();
               void chats.refresh();

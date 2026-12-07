@@ -14,6 +14,6 @@
     "db:push": "pnpm --filter @bubblegum/core db:push",
     "temporal": "temporal server start-dev --db-filename .temporal.db",
     "deploy:web": "vercel deploy --prod --yes --local-config apps/web/vercel.json",
-    "deploy:worker": "VERCEL_PROJECT_ID=prj_7YccrmB5g315iceLLRvgxV1UTzGm vercel deploy --prod --yes"
+    "deploy:worker": "VERCEL_ORG_ID=$(node -p \"require('./.vercel/project.json').orgId\") VERCEL_PROJECT_ID=prj_7YccrmB5g315iceLLRvgxV1UTzGm vercel deploy --prod --yes"
   }
 }

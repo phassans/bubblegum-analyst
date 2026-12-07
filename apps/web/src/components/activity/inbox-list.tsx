@@ -105,5 +105,6 @@ function useNewArrivals(items: NotificationJson[]): Set<string> {
 function arrivalNote(item: NotificationJson): string {
   if (item.delivery.status === "failed") return `Could not send to ${item.delivery.label}`;
   if (item.delivery.kind === "web") return "New message in your inbox";
+  if (item.delivery.status === "sending") return `Sending to ${item.delivery.label}…`;
   return item.delivery.kind === "teams" ? "Sent to Teams" : `Emailed to ${item.delivery.label}`;
 }

@@ -29,7 +29,11 @@ export async function scheduledRunWorkflow(scheduleId: string, options: Schedule
   } catch (error) {
     // Every retry failed: record it on the schedule so the UI stops showing it as pending, then fail the run.
     if (error instanceof ActivityFailure) {
-      await recordRunFailureActivity(scheduleId, context, error.cause?.message ?? error.message);
+      try {
+        await recordRunFailureActivity(scheduleId, context, error.cause?.message ?? error.message);
+      } catch {
+        // Recording is best effort; the run's own error is what the workflow should fail with.
+      }
     }
     throw error;
   }
