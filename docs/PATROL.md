@@ -2,7 +2,7 @@
 
 Chat answers quick questions. Anything long-running is a **goal** on one durable engine:
 
-- **Patrol** has a standing goal: *find risks and inefficiencies that cost money, check each one, and push only material, new findings with a dollar figure.* Run it from the Patrol page (**Run patrol now**) or by asking in chat ("run patrol").
+- **Patrol** has a standing goal: *find risks and inefficiencies that cost money, check each one, and push only material, new findings with a dollar figure.* It runs by itself every day and after new data is uploaded (see [When patrol runs](#when-patrol-runs)), and on demand from the Patrol page (**Run patrol now**) or chat ("run patrol").
 - **A task** is a one-time goal handed off from chat, e.g. "prepare a health report on Maple Court". The agent proposes a plan, you confirm, and the report is delivered a few minutes later to the web inbox or Teams. Ask "how's my report going?" any time.
 
 Both run the same Temporal workflow, `goalWorkflow` (`apps/worker/src/workflows.ts`), one activity per stage, so a deploy or crash mid-run resumes instead of starting over.
@@ -12,6 +12,16 @@ Both run the same Temporal workflow, `goalWorkflow` (`apps/worker/src/workflows.
 Goal  →   Scanner (code) → Planner (AI) → Investigators (AI, parallel) → Critic (AI)   → Publisher (code)
                                          └─────────────────────────────→ Writer (AI)  → Publisher (code)
 ```
+
+## When patrol runs
+
+| Trigger | How | Code |
+|---|---|---|
+| **Daily** (default 7:00 am, `DEFAULT_TIMEZONE`) | A Temporal Schedule `patrol-daily`, created or updated by the worker at startup from `PATROL_DAILY_CRON`. Durable: a restart or deploy never loses it. | `goals/auto.ts`, `patrolTickWorkflow` |
+| **After an upload** (web or a Teams attachment) | Every saved file sends a `newData` signal to one workflow, `patrol-new-data` (signal-with-start). It waits until uploads have been quiet for 2 minutes, so a batch of files leads to one patrol titled with what arrived. | `catalog/upload.ts`, `patrolOnNewDataWorkflow` |
+| **On demand** | Run patrol now, or "run patrol" in chat. | `goalService.startPatrol` |
+
+Only one patrol runs at a time. An automatic trigger that finds one running waits 5 minutes and retries (up to 30 minutes) rather than skipping, because its data may be newer than what the running cycle scanned. `PATROL_AUTO=off` removes the daily schedule and stops upload triggers. The Patrol page shows the schedule, the next run, and when it is waiting for uploads to settle.
 
 ## The stages
 
@@ -76,7 +86,6 @@ The **Rules** tab on the Patrol page can turn a rule on or off, change threshold
 
 ## Not built yet
 
-- Start patrol automatically when new data is uploaded (a `newData` signal) and on a daily schedule.
 - Re-planning mid-run after a large finding; pausing a task to ask the user a question.
 - Quiet hours and a per-user daily cap in the publisher; Teams cards with Show me / Not useful / Snooze buttons.
 - A critic pass over task reports.

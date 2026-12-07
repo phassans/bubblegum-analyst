@@ -5,6 +5,8 @@ import { env } from "../config";
 export const WORKFLOWS = {
   scheduledRun: "scheduledRunWorkflow",
   goal: "goalWorkflow",
+  patrolTick: "patrolTickWorkflow",
+  patrolOnNewData: "patrolOnNewDataWorkflow",
 } as const;
 
 const globalForTemporal = globalThis as unknown as { __temporal?: Promise<Client> };

@@ -1,6 +1,7 @@
 "use client";
 
-import { Gavel, Loader2, Radar, ScrollText, Search } from "lucide-react";
+import type { AutoPatrolStatus } from "@bubblegum/core/goals";
+import { CalendarClock, Gavel, Loader2, Radar, ScrollText, Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -8,7 +9,7 @@ import { AppNav } from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePolling } from "@/hooks/use-polling";
-import { timeAgo } from "@/lib/format";
+import { formatDateTime, timeAgo } from "@/lib/format";
 import { money } from "@/lib/goals";
 import type { FindingJson, GoalJson, RulesJson } from "@/lib/types";
 import { FindingsTab } from "./findings-tab";
@@ -22,6 +23,7 @@ export function PatrolPage() {
   const goals = usePolling<GoalJson[]>("/api/goals", 3_000);
   const findings = usePolling<FindingJson[]>("/api/patrol/findings", 10_000);
   const rules = usePolling<RulesJson>("/api/patrol/rules", 60_000);
+  const auto = usePolling<AutoPatrolStatus>("/api/patrol/schedule", 15_000);
   const params = useSearchParams();
   const [tab, setTab] = useState<Tab>((["findings", "runs", "rules"] as const).find((t) => t === params.get("tab")) ?? "findings");
   const [selectedRun, setSelectedRun] = useState<string | null>(null);
@@ -76,6 +78,7 @@ export function PatrolPage() {
               Rules scan every rent roll and T12 for symptoms. A planner turns them into hypotheses, investigators test them in parallel with SQL, a critic
               re-checks every number, and only new, material findings are pushed to you, with a dollar figure.
             </p>
+            {auto.data && <AutoLine status={auto.data} />}
           </div>
 
           <div className="mb-6 grid gap-3 sm:grid-cols-3">
@@ -121,6 +124,25 @@ function Stat({ icon, label, value, detail }: { icon: React.ReactNode; label: st
       <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
       <p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>
     </div>
+  );
+}
+
+function AutoLine({ status }: { status: AutoPatrolStatus }) {
+  if (!status.enabled) {
+    return <p className="mt-3 text-xs text-muted-foreground">Automatic patrol is off. Run it with the button above, or ask in chat.</p>;
+  }
+  return (
+    <p className="mt-3 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg border bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+      <CalendarClock className="size-3.5 text-primary" />
+      <span>
+        Runs by itself: <span className="text-foreground">{status.daily.replace(/^Daily/, "daily")}</span>, and 2 minutes after new data is uploaded.
+      </span>
+      {status.waitingForUploads ? (
+        <span className="font-medium text-foreground">New data arrived: starting once uploads settle.</span>
+      ) : (
+        status.nextRunAt && <span>Next run {formatDateTime(status.nextRunAt)}.</span>
+      )}
+    </p>
   );
 }
 

@@ -1,5 +1,6 @@
 import { and, inArray } from "drizzle-orm";
 import { db, tablePartitions } from "../db";
+import { autoPatrol } from "../goals/auto";
 import { ingestFile } from "../ingest";
 import type { CellValue, ColumnSpec, IngestResult, SourceFile } from "../ingest/types";
 import { catalog } from "./catalog";
@@ -55,6 +56,8 @@ export async function previewSpreadsheet(file: SourceFile): Promise<UploadPrevie
 export async function uploadSpreadsheet(file: SourceFile): Promise<UploadOutcome> {
   const result = ingestFile(file);
   await catalog.save(file, result);
+  // New data is patrol's cue: it runs once this batch of uploads settles (never fails the upload).
+  await autoPatrol.newData(result.fileName);
   return {
     ...checks(result),
     fileName: result.fileName,

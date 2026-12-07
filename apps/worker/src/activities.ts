@@ -1,3 +1,4 @@
+import { autoPatrol } from "@bubblegum/core/goals";
 import { recordRunFailure, runSchedule, type RunContext } from "@bubblegum/core/schedules";
 
 /** Thin adapters from Temporal to core. Retries are safe because delivery is idempotent. */
@@ -7,6 +8,11 @@ export async function runScheduleActivity(scheduleId: string, context: RunContex
 
 export async function recordRunFailureActivity(scheduleId: string, context: RunContext, reason: string) {
   await recordRunFailure(scheduleId, context, reason);
+}
+
+/** Automatic patrol (daily or after uploads): start one, or report that one is already running. */
+export async function startAutoPatrolActivity(trigger: string) {
+  return autoPatrol.startFromTrigger(trigger);
 }
 
 // Goal engine (patrol and tasks): one activity per stage.

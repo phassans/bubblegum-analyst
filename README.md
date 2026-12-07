@@ -80,6 +80,8 @@ flowchart LR
 
 Full write-up: **[docs/PATROL.md](docs/PATROL.md)**.
 
+Patrol runs by itself daily (7:00 am by default, `PATROL_DAILY_CRON`) and 2 minutes after new data is uploaded; `PATROL_AUTO=off` turns both off.
+
 Chat is for quick answers. Anything long-running is a **goal** on one durable engine, `goalWorkflow` (apps/worker), with one Temporal activity per stage:
 
 | Stage | Kind | Patrol (standing goal) | Task (one-time goal from chat) |

@@ -29,6 +29,10 @@ const EnvSchema = z.object({
   EMAIL_FROM: z.string().default("BubbleGum Analyst <onboarding@resend.dev>"),
 
   DEFAULT_TIMEZONE: z.string().default("America/Los_Angeles"),
+
+  /** Automatic patrol: daily at PATROL_DAILY_CRON (DEFAULT_TIMEZONE) and shortly after new data is uploaded. */
+  PATROL_AUTO: z.enum(["on", "off"]).default("on"),
+  PATROL_DAILY_CRON: z.string().default("0 7 * * *"),
   APP_URL: z.string().default("http://localhost:3000"),
 });
 
