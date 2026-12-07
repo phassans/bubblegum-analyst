@@ -1,8 +1,10 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Markdown } from "@/components/chat/markdown";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import type { NotificationJson } from "@/lib/types";
@@ -10,14 +12,27 @@ import { cn } from "@/lib/utils";
 import { EmptyHint } from "./schedule-list";
 
 /** Scheduled messages delivered to the web: compact previews, full message in a dialog. */
-export function InboxList({ items }: { items: NotificationJson[] }) {
+export function InboxList({ items, onCleared }: { items: NotificationJson[]; onCleared: () => void }) {
   const [open, setOpen] = useState<NotificationJson | null>(null);
   const fresh = useNewArrivals(items);
 
   if (items.length === 0) return <EmptyHint>Scheduled messages for the web land here. Teams schedules are delivered in Teams.</EmptyHint>;
 
+  async function clearAll() {
+    const response = await fetch("/api/inbox", { method: "DELETE" });
+    if (!response.ok) return toast.error("Could not clear the inbox");
+    toast.success("Inbox cleared");
+    onCleared();
+  }
+
   return (
     <>
+      <div className="mb-2 flex justify-end">
+        <Button variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-xs text-muted-foreground" onClick={() => void clearAll()}>
+          <Trash2 className="size-3.5" />
+          Clear all
+        </Button>
+      </div>
       <ul className="space-y-2">
         {items.map((item) => (
           <li key={item.id}>

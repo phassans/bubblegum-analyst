@@ -9,10 +9,11 @@ interface ActivityPanelProps {
   schedules: ScheduleJson[] | undefined;
   inbox: NotificationJson[] | undefined;
   onSchedulesChange: () => void;
+  onInboxChange: () => void;
 }
 
 /** Right column: what will be sent (schedules) and what has been sent (inbox). */
-export function ActivityPanel({ schedules, inbox, onSchedulesChange }: ActivityPanelProps) {
+export function ActivityPanel({ schedules, inbox, onSchedulesChange, onInboxChange }: ActivityPanelProps) {
   const active = (schedules ?? []).filter((s) => s.status === "active");
   return (
     <Tabs defaultValue="schedules" className="flex h-full flex-col gap-0">
@@ -27,7 +28,7 @@ export function ActivityPanel({ schedules, inbox, onSchedulesChange }: ActivityP
           <TabsContent value="schedules">
             {schedules && <ScheduleList schedules={active} onChange={onSchedulesChange} />}
           </TabsContent>
-          <TabsContent value="inbox">{inbox && <InboxList items={inbox} />}</TabsContent>
+          <TabsContent value="inbox">{inbox && <InboxList items={inbox} onCleared={onInboxChange} />}</TabsContent>
         </div>
       </div>
     </Tabs>

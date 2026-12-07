@@ -74,6 +74,8 @@ export const notifications = pgTable("notifications", {
   body: text("body").notNull(),
   deliveredAt: timestamp("delivered_at", { withTimezone: true }),
   error: text("error"),
+  /** Hidden from the web inbox ("Clear"); the row stays as the delivery record. */
+  dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 

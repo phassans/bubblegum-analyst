@@ -84,7 +84,12 @@ export function Workspace() {
       <ResizableHandle withHandle />
 
       <ResizablePanel id="activity" defaultSize="22" minSize="16" maxSize="40" className="bg-muted/30">
-        <ActivityPanel schedules={schedules.data} inbox={inbox.data} onSchedulesChange={() => void schedules.refresh()} />
+        <ActivityPanel
+          schedules={schedules.data}
+          inbox={inbox.data}
+          onSchedulesChange={() => void schedules.refresh()}
+          onInboxChange={() => void inbox.refresh()}
+        />
       </ResizablePanel>
     </ResizablePanelGroup>
   );
