@@ -44,7 +44,7 @@ flowchart LR
   Catalog --- PG[("Postgres<br/>catalog · chats · schedules · notifications")]
   Catalog --- Blob[("Vercel Blob (private)<br/>source files + Parquet")]
   Sched --> Temporal["Temporal Cloud<br/>Schedules + timers"]
-  Temporal --> Worker["Worker (Railway)<br/>apps/worker"]
+  Temporal --> Worker["Worker (Vercel Daemon)<br/>apps/worker"]
   Worker --> Sched
   Deliver --> Teams
   Deliver --> Email["Email (Resend)"]
@@ -68,7 +68,7 @@ flowchart LR
 - **Canonical tables for known formats.** Every rent roll lands in one `rent_roll` table and every T12 in one `t12` table, whatever system exported them, so questions span properties and months. Unknown sheets become their own tables.
 - **Reconciliation at ingestion.** The double-counted subtotal trap (Pine Terrace delinquency 6.4% vs the true 3.2%) is caught when the file is loaded, not after an alert has gone out.
 - **Schedules compile to fixed SQL.** The agent writes and test-runs the query when the user confirms; every run is deterministic and auditable. Alerts notify on the OK→FIRING transition, not every tick.
-- **Temporal for timers.** Vercel Hobby cron is daily only; Temporal Schedules give minute precision, time zones, overlap policy, retries and "run now". Postgres is the source of truth; Temporal only holds timers. The worker is a small always-on process.
+- **Temporal for timers.** Vercel Hobby cron is daily only; Temporal Schedules give minute precision, time zones, overlap policy, retries and "run now". Postgres is the source of truth; Temporal only holds timers. The worker is a small always-on process, run as a Vercel Daemon.
 - **Outbox-style delivery.** Every message (scheduled, alert, "Send to Teams", email) is recorded before it is pushed, keyed by an idempotency key, then marked delivered. Retries never double-send, and the table is the audit log.
 - **Chat SDK for Teams.** The Bot Framework SDK is archived; Vercel's Chat SDK Teams adapter handles webhook auth, native DM streaming and proactive posts. The same agent serves web and Teams.
 - **Server-owned chat history.** The browser sends only the new message; history is loaded from Postgres and validated against current tool schemas.
@@ -150,5 +150,5 @@ Upload the files in `sample-data/out/` and try the suggested questions.
 
 - **Vercel:** project root `apps/web`. Add Neon Postgres and a private Blob store from the Marketplace; set the variables from `.env.example`.
 - **Temporal Cloud:** a namespace and API key (`TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_API_KEY`).
-- **Worker:** `apps/worker` on Railway (or any always-on Node host) with the same environment.
+- **Worker:** a second Vercel project (`bubblegum-worker`, root `.`) runs `apps/worker` as a **Vercel Daemon** (public beta) from `Dockerfile.worker`, declared in the root `vercel.json`. A separate project because daemons cannot yet live in a project whose root is a subfolder (`apps/web`).
 - **Teams:** `teams app create --endpoint https://<app>/api/webhooks/teams`, then set `TEAMS_APP_ID`, `TEAMS_APP_PASSWORD`, `TEAMS_APP_TENANT_ID` and install the app for personal chat.

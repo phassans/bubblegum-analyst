@@ -1,0 +1,6 @@
+# Never upload secrets or local state with a CLI deploy.
+.env*
+!.env.example
+.data
+.temporal.db*
+**/*.log

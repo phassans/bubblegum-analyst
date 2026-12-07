@@ -2,7 +2,7 @@ import { NativeConnection, Worker } from "@temporalio/worker";
 import { env } from "@bubblegum/core/config";
 import * as activities from "./activities";
 
-/** Long-running process (Railway in production, a terminal locally) that executes schedules. */
+/** Long-running process (a Vercel Daemon in production, a terminal locally) that executes schedules. */
 async function main() {
   const { TEMPORAL_ADDRESS, TEMPORAL_NAMESPACE, TEMPORAL_API_KEY, TEMPORAL_TASK_QUEUE } = env();
   const connection = await NativeConnection.connect({
@@ -19,7 +19,9 @@ async function main() {
   });
 
   console.log(`Worker listening on task queue "${TEMPORAL_TASK_QUEUE}" at ${TEMPORAL_ADDRESS}`);
+  // run() resolves once a shutdown signal (SIGTERM on a Vercel Daemon rollout) has drained in-flight work.
   await worker.run();
+  console.log("Worker stopped cleanly");
 }
 
 main().catch((error) => {
