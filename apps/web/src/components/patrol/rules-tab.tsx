@@ -112,7 +112,7 @@ export function RulesTab({ data, onChange }: { data: RulesJson | undefined; onCh
                           condition={key}
                           value={rule.when[key]?.gt ?? rule.when[key]?.lt ?? 0}
                           direction={rule.when[key]?.lt !== undefined && rule.when[key]?.gt === undefined ? "lt" : "gt"}
-                          onSave={(n, direction) => void patch(rule, { when: { ...rule.when, [key]: { [direction]: n } } }, "Threshold saved")}
+                          onSave={(n, direction) => void patch(rule, { when: { [key]: { ...rule.when[key], [direction]: n } } }, "Threshold saved")}
                         />
                       ))}
                   </div>

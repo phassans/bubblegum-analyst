@@ -2,10 +2,14 @@ import { generateText } from "ai";
 import { env } from "../config";
 import type { Goal } from "../db";
 import type { Investigation } from "../goals/types";
-import { addCost, costOf, recordEvent } from "./shared";
+import { addCost, costOf, overBudget, recordEvent } from "./shared";
 
 /** The writer: turns the investigators' answers into one report. It may only use their numbers. */
 export async function writeReport(goal: Goal, investigations: Investigation[]): Promise<string> {
+  if (await overBudget(goal)) {
+    await recordEvent(goal.id, { role: "writer", summary: "Spend cap reached: delivering the analysts' answers without a written summary." });
+    return investigations.map((i) => `## ${i.headline}\n\n${i.evidence || "_Not answered within the spend cap._"}`).join("\n\n");
+  }
   const result = await generateText({
     model: env().CHAT_MODEL,
     maxRetries: 1,

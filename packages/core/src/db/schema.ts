@@ -131,7 +131,7 @@ export const findings = pgTable(
     publishedAt: timestamp("published_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index("findings_by_fingerprint").on(t.fingerprint, t.createdAt)],
+  (t) => [index("findings_by_fingerprint").on(t.fingerprint, t.createdAt), uniqueIndex("findings_goal_fingerprint").on(t.goalId, t.fingerprint)],
 );
 
 /**

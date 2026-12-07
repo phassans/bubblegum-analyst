@@ -1,0 +1,83 @@
+# Patrol and tasks: the goal engine
+
+Chat answers quick questions. Anything long-running is a **goal** on one durable engine:
+
+- **Patrol** has a standing goal: *find risks and inefficiencies that cost money, check each one, and push only material, new findings with a dollar figure.* Run it from the Patrol page (**Run patrol now**) or by asking in chat ("run patrol").
+- **A task** is a one-time goal handed off from chat, e.g. "prepare a health report on Maple Court". The agent proposes a plan, you confirm, and the report is delivered a few minutes later to the web inbox or Teams. Ask "how's my report going?" any time.
+
+Both run the same Temporal workflow, `goalWorkflow` (`apps/worker/src/workflows.ts`), one activity per stage, so a deploy or crash mid-run resumes instead of starting over.
+
+```
+          ┌──────────── patrol ────────────┐      ┌──────── task ────────┐
+Goal  →   Scanner (code) → Planner (AI) → Investigators (AI, parallel) → Critic (AI)   → Publisher (code)
+                                         └─────────────────────────────→ Writer (AI)  → Publisher (code)
+```
+
+## The stages
+
+| Stage | Kind | What it does | Code |
+|---|---|---|---|
+| **Scanner** | Code, no AI | Computes metrics over all uploaded rent rolls and T12s and applies the rules. Each rule compares a metric with its own previous version, its trailing average, or its peers, and emits a *signal* (a symptom, not a conclusion). | `packages/core/src/rules/engine.ts` |
+| **Planner** | AI (orchestrator) | Reads the signals plus memory (what was already reported, what users dismissed) and proposes at most 4 hypotheses, connecting related symptoms ("vacancy up and make-ready costs up at one property → slow unit turns"). For a task, splits the goal into parallel sub-questions. | `goal-runner/planner.ts` |
+| **Investigators** | AI (executors), in parallel | Each gets one hypothesis and read-only SQL tools over the sealed DuckDB. It queries step by step, answers *did the hypothesis hold?* and *is something costing money here?* separately, and sizes the problem with a fixed method per finding kind. | `goal-runner/investigator.ts` |
+| **Critic** | Code checks, then AI | Code first: below materiality ($5k/yr), already reported (same scanner signal within 30 days, impact moved under 20%), or dismissed by a user. Then an AI skeptic recalculates by a different query path, looks for innocent explanations (true-ups, model or down units, data quirks), trims overclaiming and corrects the dollar figure. Code checks run again on the corrected figure. | `goal-runner/critic.ts` |
+| **Writer** (tasks) | AI | Combines the investigators' answers into one report, using only their numbers. | `goal-runner/writer.ts` |
+| **Publisher** | Code | Ranks approved findings by impact × confidence, sends at most 3 once (idempotent delivery), and records them so they are not repeated. | `goal-runner/publisher.ts` |
+
+Every stage writes to a progress log (`goal_events`) that the Patrol page shows live.
+
+## Rules
+
+Defaults are reviewed YAML, contributed by pull request:
+
+- `packages/core/rules/metrics.yaml`: how a number is computed (engineer-reviewed SQL returning `property, subject, period, value`).
+- `packages/core/rules/rules.yaml`: when that number is a problem.
+
+```yaml
+- name: vacancy_increase
+  metric: vacancy_pct
+  compare: previous_version        # or trailing_avg (with window) or portfolio_peers
+  when: { change_points: { gt: 2 } } # also change_pct, ratio, value
+  severity: high
+  label: Vacancy up more than 2 points since the previous rent roll
+```
+
+The **Rules** tab on the Patrol page can turn a rule on or off, change thresholds and severity, and add new rules over the existing metrics. Those changes are stored in Postgres (`rule_settings`) on top of the YAML and used from the next run; **Reset** restores the reviewed default. New metrics (SQL) are not editable in the UI: they go through code review. Each rule shows the distinct problems it flagged in the last 30 days and how many the critic confirmed, so noisy rules are easy to spot.
+
+## Memory and feedback
+
+- **Fingerprints.** A finding is keyed by the scanner signal(s) it explains (`rule|property|subject`), which code computes identically every run. A later finding sharing any signal with a published one is the same problem, however the model words it.
+- **Novelty.** A published finding is not pushed again for 30 days unless its impact moves by more than 20%.
+- **Feedback.** *Not useful* stops a finding being pushed again (for good, however old the finding); *Snooze* hides it for 30 days; both are shown to the planner so it stops investigating them.
+- **Dollar sizing** is fixed per kind (`goal-runner/shared.ts`), so the same problem gets the same figure every run: lost rent ×12 for vacancy, past-due above the peers' rate for delinquency (one-time), excess over baseline for expense spikes (one-time unless sustained 3+ months).
+
+## Guardrails
+
+- Model-spend cap per goal from AI Gateway's reported cost: patrol $1.50, task $1.00. Every agent step adds its cost to the goal's shared total as it happens, so parallel investigators and critics all stop once the cap is reached; unchecked findings are withheld and an over-budget task report falls back to the analysts' raw answers.
+- One patrol at a time (from the web or chat): two concurrent cycles could both pass the novelty check.
+- Cancelling a run stops its in-flight stages at their next step and before anything is sent.
+- A retried stage replaces its earlier findings (one row per run and problem) instead of duplicating them, and two findings in one run that share a signal are merged into the higher-ranked one.
+- Step caps: 8 tool-loop steps per investigator, 6 for the critic; at most 4 hypotheses per run.
+- AI steps retry once at most (they cost money); code steps retry 3 times.
+- Agents only ever run read-only SQL in the sealed DuckDB; delivery is idempotent.
+- A typical patrol cycle takes about a minute and costs $0.20–0.50; a cycle with nothing new costs less.
+
+## Where to look
+
+| | |
+|---|---|
+| Workflow | `apps/worker/src/workflows.ts` (`goalWorkflow`) |
+| Stages | `packages/core/src/goal-runner/` |
+| Rules engine and settings | `packages/core/src/rules/`, `packages/core/rules/*.yaml` |
+| Goal service (start, list, cancel, feedback) | `packages/core/src/goals/` |
+| Chat tools | `start_task`, `task_status`, `cancel_task`, `run_patrol` in `packages/core/src/agent/tools.ts` |
+| UI | `apps/web/src/components/patrol/`, page `/patrol` |
+| Tests | `packages/core/test/patrol.test.ts` (rules, materiality, novelty, fingerprints, ranking) |
+
+## Not built yet
+
+- Start patrol automatically when new data is uploaded (a `newData` signal) and on a daily schedule.
+- Re-planning mid-run after a large finding; pausing a task to ask the user a question.
+- Quiet hours and a per-user daily cap in the publisher; Teams cards with Show me / Not useful / Snooze buttons.
+- A critic pass over task reports.
+- Threshold suggestions applied from rule precision (shown today, applied by a person).

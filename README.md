@@ -78,6 +78,8 @@ flowchart LR
 
 ## Goal engine: patrol and tasks
 
+Full write-up: **[docs/PATROL.md](docs/PATROL.md)**.
+
 Chat is for quick answers. Anything long-running is a **goal** on one durable engine, `goalWorkflow` (apps/worker), with one Temporal activity per stage:
 
 | Stage | Kind | Patrol (standing goal) | Task (one-time goal from chat) |
@@ -90,7 +92,7 @@ Chat is for quick answers. Anything long-running is a **goal** on one durable en
 
 The **Patrol** page (`/patrol`) has three tabs: **Findings** (open findings across runs, with Useful / Not useful / Snooze), **Runs** (every patrol cycle and task, role by role), and **Rules**. Rules are reviewed YAML defaults in `packages/core/rules/`; the Rules tab can turn them on or off, change thresholds and severity, and add rules over the existing metrics. Those changes are stored in Postgres on top of the defaults (`rule_settings`) and used from the next run; new metrics (SQL) still go through code review. Each rule shows how many distinct problems it flagged in the last 30 days and how many the critic confirmed.
 
-Guardrails: a model-spend cap per goal from AI Gateway's reported cost (patrol $1.50, task $1.00), step caps per agent, idempotent delivery, and a progress log in Postgres that the web app's **Goals** tab shows live. A typical patrol cycle takes about a minute and costs $0.20–0.50.
+Guardrails: a model-spend cap per goal from AI Gateway's reported cost (patrol $1.50, task $1.00), step caps per agent, idempotent delivery, and a progress log in Postgres that the **Patrol** page shows live. A typical patrol cycle takes about a minute and costs $0.20–0.50.
 
 ## Production next steps
 

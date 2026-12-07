@@ -29,6 +29,7 @@ export function AddRuleDialog({ open, metrics, onClose, onCreated }: { open: boo
   async function save() {
     const value = Number(threshold);
     if (!label.trim() || !Number.isFinite(value)) return toast.error("Give the rule a name and a numeric threshold");
+    if (!/^[a-z]/.test(slug(label))) return toast.error("Start the name with a letter");
     const when: Record<string, { gt: number }> = compare === "portfolio_peers" ? { ratio: { gt: value } } : { [changeKind]: { gt: value } };
     if (minimum.trim() !== "" && Number.isFinite(Number(minimum))) when.value = { gt: Number(minimum) };
     setSaving(true);

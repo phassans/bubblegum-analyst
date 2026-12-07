@@ -1,4 +1,4 @@
-import { tool } from "ai";
+import { tool, type StopCondition, type ToolSet } from "ai";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { ALL_DATA, catalog, profileTables } from "../catalog";
@@ -32,9 +32,30 @@ export async function overBudget(goal: Goal): Promise<boolean> {
   return fresh.costUsd >= SPEND_CAP_USD[fresh.kind];
 }
 
+/** A cancelled goal's in-flight activities stop at their next check instead of spending or sending. */
+export async function isCancelled(goalId: string): Promise<boolean> {
+  return (await loadGoal(goalId)).status === "cancelled";
+}
+
+/**
+ * The goal's spend cap, enforced inside a tool loop: after every step, this loop's new cost is added to
+ * the goal's shared total, and the loop stops once the total reaches the cap (or the goal is cancelled).
+ * Loops running in parallel see each other's spend because each step is recorded as it happens.
+ */
+export function budgetStop<TOOLS extends ToolSet>(goal: Goal): StopCondition<TOOLS> {
+  let recorded = 0;
+  return async ({ steps }) => {
+    const fresh = steps.slice(recorded);
+    recorded = steps.length;
+    await addCost(goal.id, costOf({ steps: fresh }));
+    const current = await loadGoal(goal.id);
+    return current.status === "cancelled" || current.costUsd >= SPEND_CAP_USD[current.kind];
+  };
+}
+
 /** AI Gateway reports the dollar cost of each call in provider metadata; sum it over steps. */
 export function costOf(result: { steps?: { providerMetadata?: unknown }[]; providerMetadata?: unknown }): number {
-  const calls = result.steps?.length ? result.steps : [result];
+  const calls = result.steps ? result.steps : [result];
   return calls.reduce((total, step) => {
     const gateway = (step.providerMetadata as { gateway?: { cost?: string | number } } | undefined)?.gateway;
     const cost = Number(gateway?.cost ?? 0);

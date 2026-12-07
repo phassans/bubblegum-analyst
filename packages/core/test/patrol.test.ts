@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Finding } from "../src/db";
-import { codeChecks, fingerprintOf, rankFindings } from "../src/goal-runner";
+import { codeChecks, dedupeWithinRun, fingerprintOf, rankFindings } from "../src/goal-runner";
 import { evaluateRule, loadDefaultRuleSet, type MetricPoint } from "../src/rules";
 import type { Investigation } from "../src/goals";
 
@@ -124,5 +124,18 @@ describe("publisher ranking", () => {
       finding({ id: "c", impactUsdPerYear: 900_000, verdict: "rejected" }),
     ]);
     expect(ranked.map((f) => f.id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("dedupeWithinRun", () => {
+  const f = (id: string, fingerprint: string, signalKeys: string[]) => ({ id, fingerprint, signalKeys }) as unknown as Finding;
+  it("keeps the higher-ranked of two findings sharing a signal", () => {
+    const { kept, duplicates } = dedupeWithinRun([
+      f("a", "signal|vacancy_increase|maple court|vacancy", ["vacancy_increase|maple court|vacancy", "expense_spike|maple court|turnover"]),
+      f("b", "signal|vacancy_increase|maple court|vacancy", ["vacancy_increase|maple court|vacancy"]),
+      f("c", "signal|delinquency_above_peers|oak ridge|delinquency", ["delinquency_above_peers|oak ridge|delinquency"]),
+    ]);
+    expect(kept.map((x) => x.id)).toEqual(["a", "c"]);
+    expect(duplicates.map((x) => x.id)).toEqual(["b"]);
   });
 });

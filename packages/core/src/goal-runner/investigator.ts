@@ -3,7 +3,7 @@ import { z } from "zod";
 import { env } from "../config";
 import type { Goal } from "../db";
 import { FINDING_KINDS, type Investigation, type WorkItem } from "../goals/types";
-import { addCost, analysisTools, costOf, DEFINITIONS, INVESTIGATOR_STEPS, recordEvent } from "./shared";
+import { analysisTools, budgetStop, DEFINITIONS, INVESTIGATOR_STEPS, recordEvent } from "./shared";
 
 const ResultSchema = z.object({
   hypothesisHeld: z.boolean().describe("Did the hypothesis, as worded, turn out true?"),
@@ -42,7 +42,7 @@ Call describe_data once, then run_sql. Every number you state must come from a q
 ${DEFINITIONS}`,
     tools: analysisTools(sql, (purpose) => notes.push(recordEvent(goal.id, { role: "investigator", workItemId: item.id, status: "step", note: purpose }))),
     output: Output.object({ schema: ResultSchema }),
-    stopWhen: isStepCount(INVESTIGATOR_STEPS),
+    stopWhen: [isStepCount(INVESTIGATOR_STEPS), budgetStop(goal)],
     maxRetries: 1,
   });
 
@@ -52,7 +52,6 @@ ${DEFINITIONS}`,
     }`,
   });
   await Promise.all(notes);
-  await addCost(goal.id, costOf(result));
   const { hypothesisHeld: _held, problemFound, dataSufficient, ...rest } = result.output;
   const investigation: Investigation = {
     ...rest,

@@ -1,5 +1,5 @@
 import { NoOutputGeneratedError } from "ai";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db, goals } from "../db";
 import { goalService } from "../goals";
 import type { GoalKind, Investigation, Signal, WorkItem } from "../goals/types";
@@ -8,7 +8,7 @@ import { investigate } from "./investigator";
 import { plan } from "./planner";
 import { publishFindings, publishReport } from "./publisher";
 import { effectiveRuleSet, scan } from "../rules";
-import { loadGoal, overBudget, recordEvent } from "./shared";
+import { isCancelled, loadGoal, overBudget, recordEvent } from "./shared";
 import { writeReport } from "./writer";
 
 /**
@@ -49,6 +49,7 @@ export async function investigateStep(goalId: string, item: WorkItem): Promise<I
     sql: [],
     ...(item.signal ? { signal: item.signal, signals: item.signals ?? [item.signal] } : {}),
   });
+  if (goal.status === "cancelled") return skipped("Cancelled.");
   if (await overBudget(goal)) {
     const result = skipped("Skipped: the spend cap for this run was reached.");
     await recordEvent(goalId, { role: "investigator", workItemId: item.id, status: "done", investigation: result });
@@ -58,7 +59,9 @@ export async function investigateStep(goalId: string, item: WorkItem): Promise<I
     return await investigate(goal, item);
   } catch (error) {
     if (!NoOutputGeneratedError.isInstance(error)) throw error;
-    const result = skipped("Ran out of steps before reaching a conclusion.");
+    const result = skipped(
+      (await isCancelled(goalId)) ? "Cancelled." : (await overBudget(goal)) ? "Stopped: the spend cap for this run was reached." : "Ran out of steps before reaching a conclusion.",
+    );
     await recordEvent(goalId, { role: "investigator", workItemId: item.id, status: "done", investigation: result });
     return result;
   }
@@ -66,13 +69,15 @@ export async function investigateStep(goalId: string, item: WorkItem): Promise<I
 
 export async function critiqueAndPublishStep(goalId: string, investigations: Investigation[]): Promise<number> {
   const goal = await loadGoal(goalId);
+  if (goal.status === "cancelled") return 0;
   const reviewed = await critique(goal, investigations, await goalService.recentFindings());
-  await publishFindings(goal, reviewed);
+  await publishFindings(goal);
   return reviewed.filter((f) => f.verdict === "approved").length;
 }
 
 export async function writeAndPublishStep(goalId: string, investigations: Investigation[]): Promise<void> {
   const goal = await loadGoal(goalId);
+  if (goal.status === "cancelled") return;
   await publishReport(goal, await writeReport(goal, investigations));
 }
 
@@ -82,7 +87,10 @@ export async function noSignalsStep(goalId: string): Promise<void> {
 }
 
 export async function completeGoal(goalId: string): Promise<void> {
-  await db().update(goals).set({ status: "completed", finishedAt: new Date() }).where(eq(goals.id, goalId));
+  await db()
+    .update(goals)
+    .set({ status: "completed", finishedAt: new Date() })
+    .where(and(eq(goals.id, goalId), ne(goals.status, "cancelled")));
 }
 
 export async function failGoal(goalId: string, reason: string): Promise<void> {

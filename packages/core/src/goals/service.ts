@@ -1,5 +1,5 @@
 import { WorkflowNotFoundError } from "@temporalio/client";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, or } from "drizzle-orm";
 import { env } from "../config";
 import { db, destinations, findings, goalEvents, goals, type Destination, type Finding, type Goal, type GoalEvent } from "../db";
 import { teamsDestinations, webInbox } from "../delivery";
@@ -33,6 +33,13 @@ const workflowId = (goalId: string) => `goal-${goalId}`;
  */
 export const goalService = {
   async start(input: NewGoal): Promise<Goal> {
+    if (input.kind === "patrol") {
+      // One patrol at a time: two cycles would each pass the novelty check before the other publishes.
+      const running = await db().query.goals.findFirst({
+        where: and(eq(goals.kind, "patrol"), inArray(goals.status, ["queued", "running"])),
+      });
+      if (running) throw new PatrolAlreadyRunningError();
+    }
     const [row] = await db().insert(goals).values(input).returning();
     if (!row) throw new Error("Failed to create goal");
     try {
@@ -125,23 +132,37 @@ export const goalService = {
     const rows = await db()
       .select()
       .from(findings)
-      .where(and(gte(findings.createdAt, since), eq(findings.verdict, "approved")))
+      .where(and(gte(findings.createdAt, since), eq(findings.verdict, "approved"), isNotNull(findings.publishedAt)))
       .orderBy(desc(findings.createdAt));
     const latest = new Map<string, Finding>();
     for (const f of rows) if (!latest.has(f.fingerprint)) latest.set(f.fingerprint, f);
     return [...latest.values()].sort((a, b) => b.impactUsdPerYear - a.impactUsdPerYear);
   },
 
-  /** Recent findings with feedback: the memory patrol plans with and the novelty check uses. */
+  /**
+   * The memory patrol plans with and the novelty check uses: recent findings, plus any finding a user
+   * marked Not useful or snoozed (still in force), however old, so that feedback never expires early.
+   */
   async recentFindings(days = 60): Promise<Finding[]> {
     const since = new Date(Date.now() - days * 86_400_000);
-    return db().select().from(findings).where(and(gte(findings.createdAt, since))).orderBy(desc(findings.createdAt));
+    return db()
+      .select()
+      .from(findings)
+      .where(or(gte(findings.createdAt, since), eq(findings.feedback, "not_useful"), and(eq(findings.feedback, "snoozed"), gt(findings.snoozedUntil, new Date()))))
+      .orderBy(desc(findings.createdAt));
   },
 };
 
 async function patrolDestination(): Promise<Destination> {
   const [teams] = await teamsDestinations();
   return teams ?? webInbox();
+}
+
+export class PatrolAlreadyRunningError extends Error {
+  constructor() {
+    super("Patrol is already running. Wait for it to finish, or cancel it on the Patrol page.");
+    this.name = "PatrolAlreadyRunningError";
+  }
 }
 
 export type GoalService = typeof goalService;

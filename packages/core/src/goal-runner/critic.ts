@@ -1,9 +1,9 @@
-import { isStepCount, Output, ToolLoopAgent } from "ai";
+import { isStepCount, NoOutputGeneratedError, Output, ToolLoopAgent } from "ai";
 import { z } from "zod";
 import { env } from "../config";
 import { db, findings, type Finding, type Goal } from "../db";
 import type { FindingVerdict, Investigation } from "../goals/types";
-import { addCost, analysisTools, costOf, DEFINITIONS, recordEvent } from "./shared";
+import { analysisTools, budgetStop, DEFINITIONS, overBudget, recordEvent } from "./shared";
 
 /** Below this annual impact a finding is not worth interrupting someone for. */
 export const MATERIALITY_USD_PER_YEAR = 5_000;
@@ -43,10 +43,23 @@ export async function critique(goal: Goal, investigations: Investigation[], memo
   return Promise.all(confirmed.map((investigation) => critiqueOne(goal, investigation, memory)));
 }
 
+/** A critic that cannot finish (step or spend cap) withholds the finding rather than failing the whole stage. */
 async function critiqueOne(goal: Goal, investigation: Investigation, memory: Finding[]): Promise<Finding> {
+  try {
+    return await critiqueWithAgent(goal, investigation, memory);
+  } catch (error) {
+    if (!NoOutputGeneratedError.isInstance(error)) throw error;
+    return save(goal, investigation, fingerprintOf(investigation), "suppressed", "The critic could not finish its checks within its step or spend limit, so this was not sent.", investigation.headline, investigation.evidence);
+  }
+}
+
+async function critiqueWithAgent(goal: Goal, investigation: Investigation, memory: Finding[]): Promise<Finding> {
   const fingerprint = fingerprintOf(investigation);
   const precheck = codeChecks(investigation, fingerprint, memory);
   if (precheck) return save(goal, investigation, fingerprint, precheck.verdict, precheck.reason, investigation.headline, investigation.evidence);
+  if (await overBudget(goal)) {
+    return save(goal, investigation, fingerprint, "suppressed", "Not checked: the spend cap for this run was reached.", investigation.headline, investigation.evidence);
+  }
 
   const sql: string[] = [];
   const agent = new ToolLoopAgent({
@@ -60,7 +73,7 @@ Reject if the number does not reproduce, an innocent explanation accounts for it
 ${DEFINITIONS}`,
     tools: analysisTools(sql),
     output: Output.object({ schema: VerdictSchema }),
-    stopWhen: isStepCount(6),
+    stopWhen: [isStepCount(6), budgetStop(goal)],
     maxRetries: 1,
   });
   const result = await agent.generate({
@@ -73,7 +86,6 @@ ${investigation.evidence}
 Investigator's SQL:
 ${investigation.sql.slice(-4).join("\n---\n")}`,
   });
-  await addCost(goal.id, costOf(result));
   const { verdict, reason, headline, body, impactUsdPerYear } = result.output;
   const corrected = { ...investigation, impactUsdPerYear };
   // Materiality and novelty again on the critic's figure: the investigator's may have been missing or overclaimed,
@@ -122,21 +134,24 @@ async function save(
   headline: string,
   body: string,
 ): Promise<Finding> {
+  const values = {
+    goalId: goal.id,
+    fingerprint,
+    signalKeys: investigation.signals ?? (investigation.signal ? [investigation.signal] : []),
+    kind: investigation.kind,
+    property: investigation.property,
+    headline,
+    body,
+    impactUsdPerYear: investigation.impactUsdPerYear,
+    confidence: investigation.confidence,
+    verdict,
+    verdictReason: reason,
+  };
+  // One row per goal and problem: a retried stage replaces its earlier attempt instead of duplicating it.
   const [row] = await db()
     .insert(findings)
-    .values({
-      goalId: goal.id,
-      fingerprint,
-      signalKeys: investigation.signals ?? (investigation.signal ? [investigation.signal] : []),
-      kind: investigation.kind,
-      property: investigation.property,
-      headline,
-      body,
-      impactUsdPerYear: investigation.impactUsdPerYear,
-      confidence: investigation.confidence,
-      verdict,
-      verdictReason: reason,
-    })
+    .values(values)
+    .onConflictDoUpdate({ target: [findings.goalId, findings.fingerprint], set: { ...values, publishedAt: null } })
     .returning();
   await recordEvent(goal.id, { role: "critic", findingHeadline: headline, verdict, reason });
   return row!;

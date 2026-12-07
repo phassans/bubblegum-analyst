@@ -43,7 +43,7 @@ function merge(defaults: Rule[], settings: RuleSetting[]): Rule[] {
     const setting = byName.get(rule.name);
     if (!setting || setting.custom) return rule;
     const patch = RulePatchSchema.parse(setting.definition);
-    return RuleSchema.parse({ ...rule, ...patch, when: patch.when ?? rule.when });
+    return RuleSchema.parse({ ...rule, ...patch, when: { ...rule.when, ...patch.when } });
   });
   const custom = settings.filter((s) => s.custom).map((s) => RuleSchema.parse(s.definition));
   return [...merged, ...custom];
@@ -76,12 +76,14 @@ export const ruleService = {
     const defaults = loadDefaultRuleSet();
     const existing = await db().query.ruleSettings.findFirst({ where: eq(ruleSettings.name, name) });
     if (existing?.custom) {
-      const rule = RuleSchema.parse({ ...existing.definition, ...parsed, when: parsed.when ?? (existing.definition as Rule).when });
+      const rule = RuleSchema.parse({ ...existing.definition, ...parsed, when: { ...(existing.definition as Rule).when, ...parsed.when } });
       await db().update(ruleSettings).set({ definition: rule, updatedAt: new Date() }).where(eq(ruleSettings.name, name));
       return;
     }
     if (!defaults.rules.some((r) => r.name === name)) throw new Error(`No rule named ${name}`);
-    const definition = { ...((existing?.definition as RulePatch | undefined) ?? {}), ...parsed };
+    // Only what changed is stored, condition by condition, so later reviewed YAML edits to the rest still apply.
+    const previous = (existing?.definition as RulePatch | undefined) ?? {};
+    const definition = { ...previous, ...parsed, ...(parsed.when || previous.when ? { when: { ...previous.when, ...parsed.when } } : {}) };
     await db()
       .insert(ruleSettings)
       .values({ name, custom: false, definition })
