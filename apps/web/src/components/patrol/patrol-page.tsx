@@ -99,7 +99,7 @@ export function PatrolPage() {
               <TabsTrigger value="rules">Rules</TabsTrigger>
             </TabsList>
             <TabsContent value="findings">
-              <FindingsTab findings={findings.data} goals={goals.data} onChange={refreshAll} onShowRun={(id) => { setSelectedRun(id); setTab("runs"); }} />
+              <FindingsTab highlight={params.get("finding")} findings={findings.data} goals={goals.data} onChange={refreshAll} onShowRun={(id) => { setSelectedRun(id); setTab("runs"); }} />
             </TabsContent>
             <TabsContent value="runs">
               <RunsTab goals={goals.data} selectedId={selectedRun} onSelect={setSelectedRun} onChange={refreshAll} />

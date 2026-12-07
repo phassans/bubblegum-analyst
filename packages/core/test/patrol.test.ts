@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Finding } from "../src/db";
 import { codeChecks, dedupeWithinRun, fingerprintOf, rankFindings } from "../src/goal-runner";
 import { evaluateRule, loadDefaultRuleSet, type MetricPoint } from "../src/rules";
-import type { Investigation } from "../src/goals";
+import { parseFeedbackValue, type Investigation } from "../src/goals";
 
 const rules = loadDefaultRuleSet();
 const rule = (name: string) => rules.rules.find((r) => r.name === name)!;
@@ -137,5 +137,18 @@ describe("dedupeWithinRun", () => {
     ]);
     expect(kept.map((x) => x.id)).toEqual(["a", "c"]);
     expect(duplicates.map((x) => x.id)).toEqual(["b"]);
+  });
+});
+
+describe("parseFeedbackValue", () => {
+  const id = "b429ce9f-0d52-4e63-92d1-f53847c58b2b";
+  it("accepts our button values", () => {
+    expect(parseFeedbackValue(`${id}|not_useful`)).toEqual({ findingId: id, feedback: "not_useful" });
+    expect(parseFeedbackValue(`${id}|snoozed`)?.feedback).toBe("snoozed");
+  });
+  it("rejects anything else", () => {
+    expect(parseFeedbackValue(undefined)).toBeNull();
+    expect(parseFeedbackValue(`${id}|delete`)).toBeNull();
+    expect(parseFeedbackValue(`not-a-uuid|useful`)).toBeNull();
   });
 });

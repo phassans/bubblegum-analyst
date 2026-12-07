@@ -3,6 +3,7 @@ import { createAnalystAgent } from "@bubblegum/core/agent";
 import { uploadSpreadsheet } from "@bubblegum/core/catalog";
 import { env } from "@bubblegum/core/config";
 import { upsertDestination } from "@bubblegum/core/delivery";
+import { FINDING_FEEDBACK_ACTION, goalService, parseFeedbackValue, patrolCardForGoal } from "@bubblegum/core/goals";
 import { appendTurn, historyOf, teamsBot, type ConversationState, type TeamsBot } from "@bubblegum/core/teams";
 import type { ModelMessage } from "ai";
 import type { Message, Thread } from "chat";
@@ -36,6 +37,15 @@ function registerHandlers(bot: TeamsBot): TeamsBot {
     });
     await thread.post(result.fullStream);
     await saveTurn(thread, state, text, await result.responseMessages);
+  });
+
+  // Patrol card buttons: record feedback exactly as the Patrol page does, then re-render the card in place.
+  bot.onAction(FINDING_FEEDBACK_ACTION, async (event) => {
+    const parsed = parseFeedbackValue(event.value);
+    if (!parsed) return;
+    const finding = await goalService.feedback(parsed.findingId, parsed.feedback);
+    const card = await patrolCardForGoal(finding.goalId);
+    if (card && event.messageId) await event.adapter.editMessage(event.threadId, event.messageId, card);
   });
   return bot;
 }

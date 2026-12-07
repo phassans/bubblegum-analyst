@@ -1,22 +1,31 @@
 "use client";
 
+import { useEffect } from "react";
 import { formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { FindingJson, GoalJson } from "@/lib/types";
 import { EmptyHint } from "@/components/activity/schedule-list";
 import { FindingCard } from "./run-detail";
 
 /** Open findings across runs, largest first. Feedback here steers the next cycles. */
 export function FindingsTab({
+  highlight,
   findings,
   goals,
   onChange,
   onShowRun,
 }: {
+  /** A finding opened from a Teams card's Show me: scrolled to and outlined. */
+  highlight?: string | null;
   findings: FindingJson[] | undefined;
   goals: GoalJson[] | undefined;
   onChange: () => void;
   onShowRun: (goalId: string) => void;
 }) {
+  const loaded = Boolean(findings);
+  useEffect(() => {
+    if (loaded && highlight) document.getElementById(`finding-${highlight}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [loaded, highlight]);
   if (!findings) return null;
   if (findings.length === 0) {
     return <EmptyHint>No open findings. Run patrol to scan the latest data; only new, material problems show up here.</EmptyHint>;
@@ -28,7 +37,11 @@ export function FindingsTab({
       {ordered.map((f) => {
         const run = goals?.find((g) => g.id === f.goalId);
         return (
-          <div key={f.id} className={dismissed(f) ? "opacity-60" : undefined}>
+          <div
+            key={f.id}
+            id={`finding-${f.id}`}
+            className={cn(dismissed(f) && "opacity-60", f.id === highlight && "rounded-xl ring-2 ring-primary ring-offset-2")}
+          >
             <FindingCard finding={f} onChange={onChange} source={`Found ${formatDateTime(f.createdAt)}${run ? ` · ${run.title}` : ""}`} />
             {run && (
               <button type="button" onClick={() => onShowRun(run.id)} className="mt-1 px-1 text-[11px] text-primary hover:underline">

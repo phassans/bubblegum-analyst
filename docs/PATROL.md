@@ -58,6 +58,7 @@ The **Rules** tab on the Patrol page can turn a rule on or off, change threshold
 
 - **Fingerprints.** A finding is keyed by the scanner signal(s) it explains (`rule|property|subject`), which code computes identically every run. A later finding sharing any signal with a published one is the same problem, however the model words it.
 - **Novelty.** A published finding is not pushed again for 30 days unless its impact moves by more than 20%.
+- **Teams card.** In Teams, patrol's message is an Adaptive Card: each finding with its dollar figure and evidence, and **Show me** (opens it on the Patrol page, outlined), **Useful**, **Not useful** and **Snooze 30 days**. A click records the same feedback as the Patrol page and updates the card in place ("Marked not useful: patrol won't send this again"). The card is rebuilt from the database (`goals/card.ts`), so it always shows the current state. The web inbox gets the same content as markdown. Links use `APP_URL`.
 - **Feedback.** *Not useful* stops a finding being pushed again (for good, however old the finding); *Snooze* hides it for 30 days; both are shown to the planner so it stops investigating them.
 - **Dollar sizing** is fixed per kind (`goal-runner/shared.ts`), so the same problem gets the same figure every run: lost rent ×12 for vacancy, past-due above the peers' rate for delinquency (one-time), excess over baseline for expense spikes (one-time unless sustained 3+ months).
 
@@ -87,6 +88,6 @@ The **Rules** tab on the Patrol page can turn a rule on or off, change threshold
 ## Not built yet
 
 - Re-planning mid-run after a large finding; pausing a task to ask the user a question.
-- Quiet hours and a per-user daily cap in the publisher; Teams cards with Show me / Not useful / Snooze buttons.
+- Quiet hours and a per-user daily cap in the publisher.
 - A critic pass over task reports.
 - Threshold suggestions applied from rule precision (shown today, applied by a person).
