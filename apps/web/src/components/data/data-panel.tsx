@@ -8,6 +8,7 @@ import type { UploadJson } from "@/lib/types";
 import { groupUploads, matchesSearch } from "@/lib/uploads";
 import { FileSearch } from "./file-search";
 import { FileRow } from "./file-row";
+import { UploadReview } from "./upload-review";
 import { UploadZone } from "./upload-zone";
 
 interface DataPanelProps {
@@ -19,7 +20,7 @@ interface DataPanelProps {
 
 /** Left column: the files the analyst can see, with checkboxes that focus the chat on a subset. */
 export function DataPanel({ uploads, scope, onScopeChange, onDataChanged }: DataPanelProps) {
-  const { upload, uploading } = useUpload(onDataChanged);
+  const upload = useUpload(onDataChanged);
   const [query, setQuery] = useState("");
   const files = uploads ?? [];
   const visible = files.filter((f) => matchesSearch(f, query));
@@ -54,7 +55,7 @@ export function DataPanel({ uploads, scope, onScopeChange, onDataChanged }: Data
             </button>
           )}
         </div>
-        <UploadZone onFiles={(f) => void upload(f)} uploading={uploading} prominent={uploads !== undefined && files.length === 0} />
+        <UploadZone onFiles={(f) => void upload.preview(f)} uploading={upload.busy !== null} prominent={uploads !== undefined && files.length === 0} />
         {files.length > 0 && <FileSearch value={query} onChange={setQuery} />}
         {query && (
           <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -92,6 +93,13 @@ export function DataPanel({ uploads, scope, onScopeChange, onDataChanged }: Data
           </section>
         ))}
       </div>
+
+      <UploadReview
+        pending={upload.pending}
+        saving={upload.busy === "saving"}
+        onSave={(names) => void upload.save(names)}
+        onCancel={upload.cancel}
+      />
 
       {files.length > 0 && (
         <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">

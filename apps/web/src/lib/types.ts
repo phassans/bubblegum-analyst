@@ -2,7 +2,7 @@
  * Shapes returned by our API routes, as the browser sees them (dates are strings).
  * Server types come from @bubblegum/core; these are their JSON forms.
  */
-import type { TableInfo, UploadInfo } from "@bubblegum/core/catalog";
+import type { TableInfo, UploadInfo, UploadPreview } from "@bubblegum/core/catalog";
 import type { Notification, Schedule } from "@bubblegum/core/db";
 
 type Json<T> = { [K in keyof T]: T[K] extends Date ? string : T[K] extends Date | null ? string | null : T[K] };
@@ -21,3 +21,12 @@ export interface UploadResult {
   checksFailed?: string[];
   error?: string;
 }
+
+export interface FileError {
+  fileName: string;
+  error: string;
+}
+
+export type PreviewResult = UploadPreview | FileError;
+
+export const isFileError = (r: PreviewResult | UploadResult): r is FileError => "error" in r && typeof r.error === "string";
