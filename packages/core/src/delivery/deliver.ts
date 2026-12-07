@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import type { CardElement } from "chat";
 import { db, notifications, type Destination, type Notification } from "../db";
 import { teamsBot } from "../teams";
 import { sendEmail } from "./email";
@@ -8,8 +7,8 @@ export interface OutboundMessage {
   title: string;
   /** Markdown. */
   body: string;
-  /** Interactive version for Teams (buttons); other channels use the markdown body. */
-  card?: CardElement;
+  /** Interactive version for Teams, as Adaptive Card JSON; other channels use the markdown body. */
+  card?: Record<string, unknown>;
   scheduleId?: string;
   goalId?: string;
   /** Same key, same message: retries never double-send. */
@@ -22,9 +21,12 @@ type ChannelSender = (destination: Destination, message: OutboundMessage) => Pro
 const senders: Record<Destination["kind"], ChannelSender> = {
   web: async () => {},
   teams: async (destination, message) => {
-    await teamsBot()
-      .channel(destination.address)
-      .post(message.card ?? { markdown: `**${message.title}**\n\n${message.body}` });
+    if (message.card) {
+      // Raw Adaptive Card: straight to the Teams adapter, which accepts card JSON (the Chat SDK layer does not).
+      await teamsBot().getAdapter("teams").postChannelMessage(destination.address, { adaptiveCard: message.card, fallbackText: message.title });
+      return;
+    }
+    await teamsBot().channel(destination.address).post({ markdown: `**${message.title}**\n\n${message.body}` });
   },
   email: async (destination, message) => {
     await sendEmail(destination.address, message.title, message.body);

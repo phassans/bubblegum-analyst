@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Finding } from "../src/db";
 import { codeChecks, dedupeWithinRun, fingerprintOf, rankFindings } from "../src/goal-runner";
 import { evaluateRule, loadDefaultRuleSet, type MetricPoint } from "../src/rules";
-import { parseFeedbackValue, type Investigation } from "../src/goals";
+import { parseFeedbackValue, patrolCard, type Investigation } from "../src/goals";
 
 const rules = loadDefaultRuleSet();
 const rule = (name: string) => rules.rules.find((r) => r.name === name)!;
@@ -150,5 +150,33 @@ describe("parseFeedbackValue", () => {
     expect(parseFeedbackValue(undefined)).toBeNull();
     expect(parseFeedbackValue(`${id}|delete`)).toBeNull();
     expect(parseFeedbackValue(`not-a-uuid|useful`)).toBeNull();
+  });
+});
+
+describe("patrolCard (Teams)", () => {
+  process.env.DATABASE_URL ??= "postgres://test";
+  const finding = (id: string, feedback: Finding["feedback"] = null) =>
+    ({ id, property: "Maple Court", headline: "Maple Court: 6 units vacant", body: "Evidence", impactUsdPerYear: 104_400, confidence: "medium", feedback }) as unknown as Finding;
+  type Block = { type: string; items?: { type: string; actions?: { title: string; data?: { value: string } }[] }[] };
+  const blocks = (card: Record<string, unknown>) => (card.body as Block[]).filter((b) => b.type === "Container");
+  const buttons = (block: Block) => block.items!.find((i) => i.type === "ActionSet")!.actions!.map((a) => a.title);
+
+  it("puts each finding's buttons directly under it, not at the bottom of the card", () => {
+    const card = patrolCard([finding("a"), finding("b")], 0);
+    expect(card.actions).toBeUndefined();
+    expect(blocks(card).map(buttons)).toEqual([
+      ["Show me", "Useful", "Not useful", "Snooze 30 days"],
+      ["Show me", "Useful", "Not useful", "Snooze 30 days"],
+    ]);
+  });
+
+  it("after feedback shows the state and offers Undo", () => {
+    const [block] = blocks(patrolCard([finding("a", "not_useful")], 0));
+    expect(buttons(block!)).toEqual(["Show me", "Undo"]);
+    expect(JSON.stringify(block)).toContain("won't send this again");
+    expect(parseFeedbackValue(block!.items!.find((i) => i.type === "ActionSet")!.actions![1]!.data!.value.replace("a|", "b429ce9f-0d52-4e63-92d1-f53847c58b2b|"))).toEqual({
+      findingId: "b429ce9f-0d52-4e63-92d1-f53847c58b2b",
+      feedback: null,
+    });
   });
 });

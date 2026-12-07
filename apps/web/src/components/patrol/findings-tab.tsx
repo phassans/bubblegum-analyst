@@ -30,27 +30,36 @@ export function FindingsTab({
   if (findings.length === 0) {
     return <EmptyHint>No open findings. Run patrol to scan the latest data; only new, material problems show up here.</EmptyHint>;
   }
+  const missing = highlight && !findings.some((f) => f.id === highlight);
   const dismissed = (f: FindingJson) => f.feedback === "not_useful" || f.feedback === "snoozed";
   const ordered = [...findings].sort((a, b) => Number(dismissed(a)) - Number(dismissed(b)));
   return (
-    <ul className="grid gap-3 lg:grid-cols-2">
-      {ordered.map((f) => {
-        const run = goals?.find((g) => g.id === f.goalId);
-        return (
-          <div
-            key={f.id}
-            id={`finding-${f.id}`}
-            className={cn(dismissed(f) && "opacity-60", f.id === highlight && "rounded-xl ring-2 ring-primary ring-offset-2")}
-          >
-            <FindingCard finding={f} onChange={onChange} source={`Found ${formatDateTime(f.createdAt)}${run ? ` · ${run.title}` : ""}`} />
-            {run && (
-              <button type="button" onClick={() => onShowRun(run.id)} className="mt-1 px-1 text-[11px] text-primary hover:underline">
-                See how patrol found this →
-              </button>
-            )}
-          </div>
-        );
-      })}
-    </ul>
+    <>
+      {missing && (
+        <p className="mb-3 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          The finding you opened is no longer open: a later run re-checked it (its latest version is below) or it is more than 30 days old. Its full history is
+          on the Runs tab.
+        </p>
+      )}
+      <ul className="grid gap-3 lg:grid-cols-2">
+        {ordered.map((f) => {
+          const run = goals?.find((g) => g.id === f.goalId);
+          return (
+            <div
+              key={f.id}
+              id={`finding-${f.id}`}
+              className={cn(dismissed(f) && "opacity-60", f.id === highlight && "rounded-xl ring-2 ring-primary ring-offset-2")}
+            >
+              <FindingCard finding={f} onChange={onChange} source={`Found ${formatDateTime(f.createdAt)}${run ? ` · ${run.title}` : ""}`} />
+              {run && (
+                <button type="button" onClick={() => onShowRun(run.id)} className="mt-1 px-1 text-[11px] text-primary hover:underline">
+                  See how patrol found this →
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </ul>
+    </>
   );
 }

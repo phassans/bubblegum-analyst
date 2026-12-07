@@ -42,10 +42,28 @@ function registerHandlers(bot: TeamsBot): TeamsBot {
   // Patrol card buttons: record feedback exactly as the Patrol page does, then re-render the card in place.
   bot.onAction(FINDING_FEEDBACK_ACTION, async (event) => {
     const parsed = parseFeedbackValue(event.value);
-    if (!parsed) return;
-    const finding = await goalService.feedback(parsed.findingId, parsed.feedback);
-    const card = await patrolCardForGoal(finding.goalId);
-    if (card && event.messageId) await event.adapter.editMessage(event.threadId, event.messageId, card);
+    if (!parsed) {
+      console.warn("Ignored a patrol card action with an unexpected value", event.value);
+      return;
+    }
+    try {
+      const finding = await goalService.feedback(parsed.findingId, parsed.feedback);
+      if (!event.messageId) return;
+      // Two quick clicks can finish out of order and the later edit can carry older state. After editing,
+      // read again and re-edit until the card matches the database, so the last edit is always current.
+      let posted = "";
+      for (let pass = 0; pass < 3; pass++) {
+        const card = await patrolCardForGoal(finding.goalId);
+        if (!card || JSON.stringify(card) === posted) break;
+        await bot.getAdapter("teams").editMessage(event.threadId, event.messageId, { adaptiveCard: card, fallbackText: "Patrol findings" });
+        posted = JSON.stringify(card);
+      }
+    } catch (error) {
+      console.error("Patrol card feedback failed", { findingId: parsed.findingId, error });
+      await event.thread
+        ?.post(`Sorry, I couldn't record that. You can mark it on the Patrol page: ${env().APP_URL.replace(/\/+$/, "")}/patrol?tab=findings&finding=${parsed.findingId}`)
+        .catch(() => {});
+    }
   });
   return bot;
 }

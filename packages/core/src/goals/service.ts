@@ -127,7 +127,8 @@ export const goalService = {
   },
 
   /** Feedback on a finding: the planner and publisher read it next cycle. Snooze lasts 30 days. */
-  async feedback(findingId: string, feedback: FindingFeedback): Promise<Finding> {
+  /** Record feedback on a finding, or clear it (null: Undo from the Teams card). */
+  async feedback(findingId: string, feedback: FindingFeedback | null): Promise<Finding> {
     const snoozedUntil = feedback === "snoozed" ? new Date(Date.now() + 30 * 86_400_000) : null;
     const [row] = await db().update(findings).set({ feedback, snoozedUntil }).where(eq(findings.id, findingId)).returning();
     if (!row) throw new Error(`No finding with id ${findingId}`);
