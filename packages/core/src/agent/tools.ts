@@ -1,6 +1,9 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { catalog, profileTables } from "../catalog";
+import { isEmailConfigured } from "../config";
+import type { Destination } from "../db";
+import { isValidEmail, teamsDestinations, upsertDestination } from "../delivery";
 import { formatInZone, nextRun, type Cadence, type ScheduleAction, type ScheduleService } from "../schedules";
 import type { QueryResult } from "../query";
 import type { AgentContext } from "./context";
@@ -30,6 +33,11 @@ const ActionSchema = z.discriminatedUnion("type", [
     condition: z.object({ op: z.enum([">", ">=", "<", "<="]), threshold: z.number() }),
   }),
 ]);
+
+const DeliverToSchema = z
+  .enum(["here", "teams", "email"])
+  .default("here")
+  .describe("'here' = this conversation; 'teams' = the user's Teams chat with the bot; 'email' = needs `email`");
 
 /** Errors go back to the model as data so it can correct itself instead of failing the turn. */
 async function safely<T>(fn: () => Promise<T>): Promise<T | { error: string }> {
@@ -92,14 +100,21 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
     create_schedule: tool({
       description:
         "Create a scheduled message, report or alert delivered to the current conversation. For reports and alerts, only call after the user confirmed the preview.",
-      inputSchema: z.object({ title: z.string().describe("Short name, e.g. 'Monday vacancy report'"), cadence: CadenceSchema, action: ActionSchema }),
-      execute: ({ title, cadence, action }) =>
+      inputSchema: z.object({
+        title: z.string().describe("Short name, e.g. 'Monday vacancy report'"),
+        cadence: CadenceSchema,
+        action: ActionSchema,
+        deliverTo: DeliverToSchema,
+        email: z.string().optional().describe("Recipient when deliverTo is 'email'"),
+      }),
+      execute: ({ title, cadence, action, deliverTo, email }) =>
         safely(async () => {
+          const destination = await resolveDestination(context, deliverTo, email);
           nextRun(cadence as Cadence);
           // Compile check against all data: schedules always run on the latest full dataset.
           if (action.type !== "message") await runQuery(action.sql, 1, undefined);
           const created = await scheduleService.create({
-            destinationId: context.destination.id,
+            destinationId: destination.id,
             title,
             cadence: cadence as Cadence,
             action: action as ScheduleAction,
@@ -109,7 +124,7 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
             id: created.id,
             title: created.title,
             nextRun: created.nextRunAt ? formatInZone(new Date(created.nextRunAt), timezone) : null,
-            deliversTo: context.channel === "teams" ? "this Teams chat" : "the web inbox",
+            deliversTo: describeDestination(destination, context),
           };
         }),
     }),
@@ -139,3 +154,23 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
 }
 
 export type AnalystTools = ReturnType<typeof buildTools>;
+
+/** Turn "here / teams / email" into a stored destination, with errors the model can relay. */
+async function resolveDestination(context: AgentContext, deliverTo: "here" | "teams" | "email", email?: string): Promise<Destination> {
+  if (deliverTo === "here" || (deliverTo === "teams" && context.channel === "teams")) return context.destination;
+  if (deliverTo === "teams") {
+    const [latest] = await teamsDestinations();
+    if (!latest) throw new Error("No Teams chat is connected yet. Ask the user to send the bot a message in Teams once, then try again.");
+    return latest;
+  }
+  if (!isEmailConfigured()) throw new Error("Email delivery is not set up on this server.");
+  if (!email || !isValidEmail(email)) throw new Error("Ask the user for the email address to send to.");
+  return upsertDestination("email", email.trim().toLowerCase(), email.trim().toLowerCase());
+}
+
+function describeDestination(destination: Destination, context: AgentContext): string {
+  if (destination.id === context.destination.id) return context.channel === "teams" ? "this Teams chat" : "the web inbox";
+  if (destination.kind === "teams") return `Teams (${destination.label})`;
+  if (destination.kind === "email") return `email to ${destination.address}`;
+  return "the web inbox";
+}

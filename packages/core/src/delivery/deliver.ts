@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db, notifications, type Destination, type Notification } from "../db";
 import { teamsBot } from "../teams";
+import { sendEmail } from "./email";
 
 export interface OutboundMessage {
   title: string;
@@ -18,6 +19,9 @@ const senders: Record<Destination["kind"], ChannelSender> = {
   web: async () => {},
   teams: async (destination, message) => {
     await teamsBot().channel(destination.address).post({ markdown: `**${message.title}**\n\n${message.body}` });
+  },
+  email: async (destination, message) => {
+    await sendEmail(destination.address, message.title, message.body);
   },
 };
 

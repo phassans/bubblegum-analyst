@@ -6,7 +6,9 @@ import { ArrowUp, Loader2, SquarePen, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { usePolling } from "@/hooks/use-polling";
 import { scopeToRequest, type Scope } from "@/lib/scope";
+import type { ShareTargets } from "@/lib/share";
 import { MessageView } from "./message-view";
 import { ScopeBar } from "./scope-bar";
 import { Suggestions } from "./suggestions";
@@ -27,6 +29,7 @@ export function ChatPanel({ scope, fileCount, onResetScope, onTurnFinished }: Ch
   );
   const { messages, sendMessage, setMessages, status, stop, error } = useChat({ transport, onFinish: () => onTurnFinished?.() });
   const busy = status === "submitted" || status === "streaming";
+  const targets = usePolling<ShareTargets>("/api/share", 30_000);
   const noFiles = scope !== "all" && scope.length === 0;
 
   useEffect(() => {
@@ -64,7 +67,15 @@ export function ChatPanel({ scope, fileCount, onResetScope, onTurnFinished }: Ch
               <Suggestions onPick={submit} />
             </div>
           ) : (
-            messages.map((m) => <MessageView key={m.id} message={m} />)
+            messages.map((m, i) => (
+              <MessageView
+                key={m.id}
+                message={m}
+                question={questionBefore(messages, i)}
+                complete={!(busy && i === messages.length - 1)}
+                shareTargets={targets.data}
+              />
+            ))
           )}
           {status === "submitted" && (
             <p className="flex items-center gap-2 pl-10 text-sm text-muted-foreground">
@@ -110,4 +121,13 @@ export function ChatPanel({ scope, fileCount, onResetScope, onTurnFinished }: Ch
       </form>
     </div>
   );
+}
+
+/** Text of the nearest user message before index i. */
+function questionBefore(messages: { role: string; parts: { type: string; text?: string }[] }[], i: number): string | undefined {
+  for (let j = i - 1; j >= 0; j--) {
+    const m = messages[j];
+    if (m?.role === "user") return m.parts.map((p) => p.text ?? "").join("").trim() || undefined;
+  }
+  return undefined;
 }

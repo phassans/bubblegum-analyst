@@ -1,1 +1,1 @@
-export { env, isTeamsConfigured, type Env } from "./env";
+export { env, isEmailConfigured, isTeamsConfigured, type Env } from "./env";

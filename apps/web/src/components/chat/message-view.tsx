@@ -1,9 +1,20 @@
 import type { UIMessage } from "ai";
 import { Sparkles } from "lucide-react";
+import type { ShareTargets } from "@/lib/share";
 import { Markdown } from "./markdown";
+import { MessageActions } from "./message-actions";
 import { ToolPart, type ToolPartLike } from "./tool-part";
 
-export function MessageView({ message }: { message: UIMessage }) {
+interface MessageViewProps {
+  message: UIMessage;
+  /** The question this answer responds to (used as the title when sending). */
+  question?: string;
+  /** False while the answer is still streaming. */
+  complete?: boolean;
+  shareTargets?: ShareTargets;
+}
+
+export function MessageView({ message, question = "Analyst answer", complete = true, shareTargets }: MessageViewProps) {
   if (message.role === "user") {
     const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
     return (
@@ -24,7 +35,18 @@ export function MessageView({ message }: { message: UIMessage }) {
           if (part.type.startsWith("tool-")) return <ToolPart key={i} part={part as ToolPartLike} />;
           return null;
         })}
+        {complete && answerText(message) && (
+          <MessageActions messageId={message.id} question={question} answer={answerText(message)} targets={shareTargets} />
+        )}
       </div>
     </div>
   );
+}
+
+/** The prose of an answer (tool steps are working, not the answer). */
+function answerText(message: UIMessage): string {
+  return message.parts
+    .map((p) => (p.type === "text" ? p.text : ""))
+    .join("\n\n")
+    .trim();
 }

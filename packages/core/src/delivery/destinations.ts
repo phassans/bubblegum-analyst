@@ -23,3 +23,11 @@ export async function getDestination(id: string): Promise<Destination> {
   if (!row) throw new Error(`Unknown destination ${id}`);
   return row;
 }
+
+/** Teams conversations that have talked to the bot, most recently registered first. */
+export async function teamsDestinations(): Promise<Destination[]> {
+  return db().query.destinations.findMany({
+    where: eq(destinations.kind, "teams"),
+    orderBy: (d, { desc }) => [desc(d.createdAt)],
+  });
+}

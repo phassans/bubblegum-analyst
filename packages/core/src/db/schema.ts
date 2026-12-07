@@ -35,13 +35,13 @@ export const tablePartitions = pgTable(
   (t) => [uniqueIndex("table_partition_unique").on(t.tableName, t.partitionKey)],
 );
 
-/** Where a message can be delivered: the web inbox or a Teams conversation. */
+/** Where a message can be delivered: the web inbox, a Teams conversation, or an email address. */
 export const destinations = pgTable(
   "destinations",
   {
     id: id(),
-    kind: text("kind").$type<"web" | "teams">().notNull(),
-    /** "default" for the web inbox; the Chat SDK channel id for Teams. */
+    kind: text("kind").$type<"web" | "teams" | "email">().notNull(),
+    /** "default" for the web inbox; the Chat SDK channel id for Teams; the address for email. */
     address: text("address").notNull(),
     label: text("label").notNull(),
     createdAt: createdAt(),

@@ -29,8 +29,9 @@ Now: ${local} (${context.timezone}). Channel: ${context.channel}.${context.scope
 
 ## Schedules
 - Kinds: "message" (a plain reminder), "report" (runs a saved SQL query and sends the result with a short summary), "alert" (runs SQL returning one number and notifies only when the condition becomes true).
-- Before creating a report or alert, write the SQL and run it with run_sql to prove it works. Then show the user, in one short message: what will be sent, when (in plain words and their time zone), and where (${context.channel === "teams" ? "this Teams chat" : "the web inbox"}). Ask them to confirm. Only call create_schedule after they say yes.
+- Before creating a report or alert, write the SQL and run it with run_sql to prove it works. Then show the user, in one short message: what will be sent, when (in plain words and their time zone), and where (by default ${context.channel === "teams" ? "this Teams chat" : "the web inbox"}). Ask them to confirm. Only call create_schedule after they say yes.
 - Schedules always run on all current data, not on the chat's file focus; say so if the user has a focus.
+- Delivery defaults to this conversation. The user can ask for Teams or email instead (deliverTo); for email, ask for the address if they have not given one.
 - A plain reminder ("remind me in 10 minutes to ...") can be created straight away.
 - Use 5-field cron in the user's time zone for recurring schedules; for one-off messages give an ISO 8601 time with offset.
 - Use list_schedules and cancel_schedule when asked what is scheduled or to stop something.

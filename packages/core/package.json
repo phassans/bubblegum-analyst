@@ -26,6 +26,7 @@
     "chat": "^4.45.0",
     "cron-parser": "^5.10.7",
     "drizzle-orm": "^0.45.4",
+    "marked": "^18.4.0",
     "postgres": "^4.2.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"

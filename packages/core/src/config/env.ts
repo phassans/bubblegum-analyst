@@ -24,6 +24,10 @@ const EnvSchema = z.object({
   TEAMS_APP_PASSWORD: z.string().optional(),
   TEAMS_APP_TENANT_ID: z.string().optional(),
 
+  /** Email delivery via Resend (https://resend.com). Unset = email option hidden. */
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default("BubbleGum Analyst <onboarding@resend.dev>"),
+
   DEFAULT_TIMEZONE: z.string().default("America/Los_Angeles"),
   APP_URL: z.string().default("http://localhost:3000"),
 });
@@ -35,6 +39,10 @@ let cached: Env | undefined;
 export function env(): Env {
   cached ??= EnvSchema.parse(process.env);
   return cached;
+}
+
+export function isEmailConfigured(): boolean {
+  return Boolean(env().RESEND_API_KEY);
 }
 
 export function isTeamsConfigured(): boolean {
