@@ -23,6 +23,21 @@ export function RunDetail({ goal, onChange }: { goal: GoalJson; onChange: () => 
   const p = progressOf(goal);
   const live = goal.status === "running" || goal.status === "queued";
 
+  const [sending, setSending] = useState(false);
+  const canResend = goal.kind === "patrol" && !live && goal.findings.some((f) => f.verdict === "approved" && f.publishedAt);
+
+  async function resend() {
+    setSending(true);
+    try {
+      const response = await fetch(`/api/goals/${goal.id}/send`, { method: "POST" });
+      const body = await response.json();
+      if (!response.ok) toast.error(body.error ?? "Could not send to Teams");
+      else toast.success(`Card sent to Teams (${body.to})`);
+    } finally {
+      setSending(false);
+    }
+  }
+
   async function cancel() {
     const response = await fetch(`/api/goals/${goal.id}`, { method: "DELETE" });
     if (!response.ok) toast.error((await response.json()).error ?? "Could not cancel");
@@ -145,11 +160,19 @@ export function RunDetail({ goal, onChange }: { goal: GoalJson; onChange: () => 
         )}
       </div>
 
-      {live && (
-        <footer className="flex justify-end border-t px-6 py-3">
-          <Button variant="outline" size="sm" onClick={() => void cancel()}>
-            Cancel run
-          </Button>
+      {(live || canResend) && (
+        <footer className="flex justify-end gap-2 border-t px-6 py-3">
+          {canResend && (
+            <Button variant="outline" size="sm" disabled={sending} onClick={() => void resend()} title="Send this run's findings card to Teams again">
+              {sending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+              Send to Teams
+            </Button>
+          )}
+          {live && (
+            <Button variant="outline" size="sm" onClick={() => void cancel()}>
+              Cancel run
+            </Button>
+          )}
         </footer>
       )}
     </div>

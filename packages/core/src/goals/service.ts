@@ -2,7 +2,8 @@ import { WorkflowNotFoundError } from "@temporalio/client";
 import { and, desc, eq, gt, gte, inArray, isNotNull, or } from "drizzle-orm";
 import { env } from "../config";
 import { db, destinations, findings, goalEvents, goals, type Destination, type Finding, type Goal, type GoalEvent } from "../db";
-import { teamsDestinations, webInbox } from "../delivery";
+import { deliver, getDestination, teamsDestinations, webInbox } from "../delivery";
+import { patrolCardForGoal } from "./card";
 import { temporalClient, WORKFLOWS } from "../temporal";
 import type { FindingFeedback, GoalKind } from "./types";
 
@@ -127,6 +128,28 @@ export const goalService = {
   },
 
   /** Feedback on a finding: the planner and publisher read it next cycle. Snooze lasts 30 days. */
+  /**
+   * Send a patrol run's card to Teams again (demos, or a missed message): the same card patrol sent, with
+   * live buttons and current feedback. Changes no findings and no memory; logged in the inbox as a new message.
+   */
+  async resendToTeams(goalId: string): Promise<{ to: string }> {
+    const goal = await db().query.goals.findFirst({ where: eq(goals.id, goalId) });
+    if (!goal || goal.kind !== "patrol") throw new ResendError("Only patrol runs have a Teams card.");
+    const card = await patrolCardForGoal(goalId);
+    if (!card) throw new ResendError("This run sent no findings, so there is no card to send.");
+    const original = await getDestination(goal.destinationId);
+    const destination = original.kind === "teams" ? original : (await teamsDestinations())[0];
+    if (!destination) throw new ResendError("No Teams chat is connected yet: message the bot in Teams once, then try again.");
+    await deliver(destination, {
+      title: `${goal.title}: findings to review (resent)`,
+      body: goal.result ?? "Patrol findings, resent to Teams.",
+      card,
+      goalId,
+      idempotencyKey: `${goalId}:resend:${Date.now()}`,
+    });
+    return { to: destination.label };
+  },
+
   /** Record feedback on a finding, or clear it (null: Undo from the Teams card). */
   async feedback(findingId: string, feedback: FindingFeedback | null): Promise<Finding> {
     const snoozedUntil = feedback === "snoozed" ? new Date(Date.now() + 30 * 86_400_000) : null;
@@ -177,6 +200,14 @@ function uniqueViolation(error: unknown): string | undefined {
     if (code === "23505") return typeof name === "string" ? name : "";
   }
   return undefined;
+}
+
+/** A resend that cannot happen for a reason the user can act on (shown as a 400, not a server error). */
+export class ResendError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ResendError";
+  }
 }
 
 export class PatrolAlreadyRunningError extends Error {

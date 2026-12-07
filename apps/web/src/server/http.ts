@@ -9,6 +9,7 @@ export function jsonError(error: unknown, status = 500): Response {
     const message = error.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message)).join("; ");
     return Response.json({ error: message }, { status: 400 });
   }
+  if (error instanceof Error && error.name === "ResendError") return Response.json({ error: error.message }, { status: 400 });
   if (error instanceof Error && error.name === "PatrolAlreadyRunningError") return Response.json({ error: error.message }, { status: 409 });
   // Postgres "invalid input syntax" (a malformed uuid in the URL): the thing asked for cannot exist.
   if (pgCode(error) === "22P02") return Response.json({ error: "Not found" }, { status: 404 });
