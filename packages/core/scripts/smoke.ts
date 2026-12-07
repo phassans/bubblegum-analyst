@@ -24,8 +24,11 @@ async function main() {
     "SELECT 1; DROP TABLE rent_roll",
     "SET enable_external_access = true",
   ]) {
-    const blocked = await catalog.withDatabase((db) => db.query(sql)).then(() => false, (e: Error) => e.message);
-    console.log(blocked ? `blocked: ${sql}\n   -> ${blocked.slice(0, 90)}` : `NOT BLOCKED: ${sql}`);
+    const error = await catalog.withDatabase((db) => db.query(sql)).then(
+      () => undefined,
+      (e: Error) => e.message,
+    );
+    console.log(error ? `blocked: ${sql}\n   -> ${error.slice(0, 90)}` : `NOT BLOCKED: ${sql}`);
   }
 
   const inbox = await webInbox();

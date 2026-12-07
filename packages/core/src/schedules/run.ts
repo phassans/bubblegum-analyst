@@ -111,7 +111,9 @@ async function narrate(question: string, result: QueryResult): Promise<string> {
       prompt: `Report request: ${question}\n\nData (JSON):\n${JSON.stringify(result.rows.slice(0, 30))}`,
     });
     return text.trim();
-  } catch {
+  } catch (error) {
+    // The data table is the report; the summary is a nicety, so degrade rather than fail the run.
+    console.warn("Report narration failed:", error);
     return `Scheduled report: ${question}`;
   }
 }

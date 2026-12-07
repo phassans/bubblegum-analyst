@@ -11,7 +11,8 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "db:push": "drizzle-kit push",
-    "smoke": "tsx --env-file=../../.env.local scripts/smoke.ts"
+    "smoke": "tsx --env-file=../../.env.local scripts/smoke.ts",
+    "eval": "tsx --env-file=../../.env.local scripts/eval.ts"
   },
   "dependencies": {
     "@ai-sdk/gateway": "^4.0.163",

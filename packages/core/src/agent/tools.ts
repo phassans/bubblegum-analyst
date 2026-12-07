@@ -118,7 +118,7 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
           (await scheduleService.list(context.destination.id)).map((s) => ({
             id: s.id,
             title: s.title,
-            kind: s.action.type,
+            action: s.action,
             status: s.status,
             cadence: s.cadence,
             nextRun: s.nextRunAt ? formatInZone(new Date(s.nextRunAt), context.timezone) : null,
