@@ -47,6 +47,7 @@ export async function investigateStep(goalId: string, item: WorkItem): Promise<I
     impactUsdPerYear: 0,
     confidence: "low",
     sql: [],
+    ...(item.signal ? { signal: item.signal, signals: item.signals ?? [item.signal] } : {}),
   });
   if (await overBudget(goal)) {
     const result = skipped("Skipped: the spend cap for this run was reached.");

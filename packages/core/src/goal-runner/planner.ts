@@ -2,7 +2,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { env } from "../config";
 import type { Finding, Goal } from "../db";
-import type { Signal, WorkItem } from "../goals/types";
+import { signalKey, type Signal, type WorkItem } from "../goals/types";
 import { addCost, costOf, DEFINITIONS, MAX_WORK_ITEMS, recordEvent } from "./shared";
 
 const PlanSchema = z.object({
@@ -13,6 +13,10 @@ const PlanSchema = z.object({
         question: z.string().describe("A hypothesis to prove or disprove (patrol) or a sub-question to answer (task), checkable with SQL"),
         rationale: z.string().describe("Why: which signals it explains, or which part of the goal it covers"),
         property: z.string().optional(),
+        signals: z
+          .array(z.number().int())
+          .optional()
+          .describe("Patrol only: the numbers of every signal this hypothesis explains, the main one (most dollar impact) first"),
       }),
     )
     .max(MAX_WORK_ITEMS),
@@ -52,7 +56,11 @@ ${DEFINITIONS}`;
     maxRetries: 1,
   });
   await addCost(goal.id, costOf(result));
-  const workItems = result.output.workItems.slice(0, MAX_WORK_ITEMS).map((w, i) => ({ ...w, id: `H${i + 1}` }));
+  const signals = input.signals ?? [];
+  const workItems: WorkItem[] = result.output.workItems.slice(0, MAX_WORK_ITEMS).map(({ signals: numbers, ...w }, i) => {
+    const keys = (numbers ?? []).map((n) => signals[n - 1]).filter((s): s is Signal => Boolean(s)).map(signalKey);
+    return { ...w, id: `H${i + 1}`, ...(keys.length > 0 ? { signal: keys[0], signals: [...new Set(keys)] } : {}) };
+  });
   await recordEvent(goal.id, { role: "planner", summary: result.output.summary, workItems });
   return workItems;
 }

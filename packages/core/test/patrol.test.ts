@@ -67,6 +67,7 @@ const finding = (overrides: Partial<Finding>): Finding => ({
   confidence: "high",
   verdict: "approved",
   verdictReason: null,
+  signalKeys: [],
   feedback: null,
   snoozedUntil: null,
   publishedAt: null,
@@ -78,14 +79,33 @@ describe("critic code checks", () => {
   const fp = fingerprintOf(investigation(0));
   const now = new Date("2026-12-07T12:00:00Z");
 
-  it("suppresses findings below materiality", () => {
+  it("suppresses findings below materiality, but sends unsized ones to the critic", () => {
     expect(codeChecks(investigation(2_000), fp, [], now)?.verdict).toBe("suppressed");
+    expect(codeChecks(investigation(0), fp, [], now)).toBeNull();
+    expect(codeChecks(investigation(0), fp, [], now, { requireSized: true })?.verdict).toBe("suppressed");
+  });
+
+  it("fingerprints by the scanner signal, ignoring the model's wording", () => {
+    const signal = "vacancy_increase|maple court|vacancy";
+    const a = fingerprintOf({ ...investigation(0), subject: "floor-1 2br vacancy after failed pre-leases", signal });
+    const b = fingerprintOf({ ...investigation(0), subject: "2br floor 1 pre-leases that fell through", signal });
+    expect(a).toBe(b);
+    expect(a).toBe(`signal|${signal}`);
   });
 
   it("suppresses a repeat of a recently published finding unless the impact moved over 20%", () => {
     const published = finding({ publishedAt: new Date("2026-12-01"), impactUsdPerYear: 100_000 });
     expect(codeChecks(investigation(110_000), fp, [published], now)?.reason).toMatch(/Already reported/);
     expect(codeChecks(investigation(150_000), fp, [published], now)).toBeNull();
+  });
+
+  it("treats any shared scanner signal as the same problem, whichever signal the planner put first", () => {
+    const rm = "expense_spike|maple court|repairs & maintenance";
+    const turnover = "expense_spike|maple court|turnover / make ready";
+    const published = finding({ fingerprint: `signal|${turnover}`, signalKeys: [turnover, rm], publishedAt: new Date("2026-12-07"), impactUsdPerYear: 28_337 });
+    const now2 = new Date("2026-12-08");
+    const again = { ...investigation(28_337), signal: rm, signals: [rm, turnover] };
+    expect(codeChecks(again, `signal|${rm}`, [published], now2)?.reason).toMatch(/Already reported/);
   });
 
   it("respects Not useful and an active snooze", () => {

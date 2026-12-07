@@ -25,8 +25,13 @@ const VerdictSchema = z.object({
     .describe("The annual impact you can stand behind: annualise only what recurs (lost rent continues; a one-time spike counts once)"),
 });
 
-export const fingerprintOf = (i: Pick<Investigation, "kind" | "property" | "subject">) =>
-  [i.kind, i.property, i.subject].map((part) => part.trim().toLowerCase().replace(/\s+/g, " ")).join("|");
+/**
+ * "Have we told them this already?" A patrol finding is keyed by the scanner signal it explains,
+ * which code computes identically every run. Free text the model writes (the subject) varies between
+ * runs, so it is only the fallback for findings no signal anchors.
+ */
+export const fingerprintOf = (i: Pick<Investigation, "kind" | "property" | "subject" | "signal">) =>
+  i.signal ? `signal|${i.signal}` : [i.kind, i.property, i.subject].map((part) => part.trim().toLowerCase().replace(/\s+/g, " ")).join("|");
 
 /**
  * The critic: a separate agent told to find problems, because an agent checking its own work tends
@@ -50,7 +55,7 @@ async function critiqueOne(goal: Goal, investigation: Investigation, memory: Fin
 1. Recalculate the key number independently with a different query path (e.g. from dates instead of a status column).
 2. Look for innocent explanations: renovation or down units, model units, an annual true-up or one-off invoice, a data quirk such as subtotal rows counted as units.
 3. Check the claims match the evidence; rewrite the headline so it claims no more than the numbers prove.
-4. Check the dollar figure: lost rent recurs monthly; a cost spike not shown to recur counts once, not x12. Correct it if needed.
+4. Check the dollar figure follows the sizing method for its kind (below); recompute it with that method if not, or if it is 0.
 Reject if the number does not reproduce, an innocent explanation accounts for it, or the evidence is too thin. Otherwise approve.
 ${DEFINITIONS}`,
     tools: analysisTools(sql),
@@ -70,20 +75,30 @@ ${investigation.sql.slice(-4).join("\n---\n")}`,
   });
   await addCost(goal.id, costOf(result));
   const { verdict, reason, headline, body, impactUsdPerYear } = result.output;
-  return save(goal, { ...investigation, impactUsdPerYear }, fingerprint, verdict, reason, headline, body);
+  const corrected = { ...investigation, impactUsdPerYear };
+  // Materiality and novelty again on the critic's figure: the investigator's may have been missing or overclaimed,
+  // and an overclaim must not make a repeat look like news.
+  const recheck = verdict === "approved" ? codeChecks(corrected, fingerprint, memory, new Date(), { requireSized: true }) : null;
+  if (recheck) return save(goal, corrected, fingerprint, recheck.verdict, `${reason} ${recheck.reason}`, headline, body);
+  return save(goal, corrected, fingerprint, verdict, reason, headline, body);
 }
 
 /** Materiality, novelty and user feedback: rules, not judgement, so they run in code. Exported for tests. */
 export function codeChecks(
-  investigation: Investigation,
+  investigation: Pick<Investigation, "impactUsdPerYear" | "signal" | "signals">,
   fingerprint: string,
   memory: Finding[],
   now = new Date(),
+  options: { requireSized?: boolean } = {},
 ): { verdict: FindingVerdict; reason: string } | null {
-  if (investigation.impactUsdPerYear < MATERIALITY_USD_PER_YEAR) {
+  // Before the critic, an unsized finding (0) passes so the critic can size it; after it, 0 is immaterial.
+  const sized = options.requireSized || investigation.impactUsdPerYear > 0;
+  if (sized && investigation.impactUsdPerYear < MATERIALITY_USD_PER_YEAR) {
     return { verdict: "suppressed", reason: `Below the $${MATERIALITY_USD_PER_YEAR.toLocaleString("en-US")}/yr materiality threshold.` };
   }
-  const previous = memory.filter((f) => f.fingerprint === fingerprint);
+  // The same problem, however it was worded or framed: same fingerprint, or any scanner signal in common.
+  const signals = new Set(investigation.signals ?? (investigation.signal ? [investigation.signal] : []));
+  const previous = memory.filter((f) => f.fingerprint === fingerprint || f.signalKeys.some((key) => signals.has(key)));
   const dismissed = previous.find((f) => f.feedback === "not_useful" || (f.feedback === "snoozed" && f.snoozedUntil && f.snoozedUntil > now));
   if (dismissed) {
     return { verdict: "suppressed", reason: dismissed.feedback === "snoozed" ? "Snoozed by the user." : "Marked not useful by the user." };
@@ -112,6 +127,7 @@ async function save(
     .values({
       goalId: goal.id,
       fingerprint,
+      signalKeys: investigation.signals ?? (investigation.signal ? [investigation.signal] : []),
       kind: investigation.kind,
       property: investigation.property,
       headline,

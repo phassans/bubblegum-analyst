@@ -114,6 +114,8 @@ export const findings = pgTable(
     goalId: uuid("goal_id").references(() => goals.id, { onDelete: "cascade" }).notNull(),
     /** kind|property|subject: how "have we told them this already?" is answered. */
     fingerprint: text("fingerprint").notNull(),
+    /** Every scanner signal the finding explains: a later finding overlapping any of them is not news. */
+    signalKeys: jsonb("signal_keys").$type<string[]>().notNull().default([]),
     kind: text("kind").notNull(),
     property: text("property").notNull(),
     headline: text("headline").notNull(),

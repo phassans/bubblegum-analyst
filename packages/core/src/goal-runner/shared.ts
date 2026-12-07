@@ -86,4 +86,12 @@ export const DEFINITIONS = `Multifamily definitions (use exactly):
 - Loss to lease = SUM(market_rent - lease_rent) over occupied and notice units, monthly; x12 for annual.
 - T12 amounts are monthly by GL account (section rental_income | other_income | expense); expenses positive.
 - A vacant unit loses its market_rent per month. A normal unit turn is about 21 days.
-- Before calling an expense spike new, check the same month a year earlier and whether it reverses (annual true-ups, one-off invoices).`;
+- Before calling an expense spike new, check the same month a year earlier and whether it reverses (annual true-ups, one-off invoices).
+
+Dollar sizing (impactUsdPerYear). Use exactly the method for the finding's kind, so the same problem gets the same figure every run:
+- vacancy / slow_turns: SUM(market_rent) of units vacant, not pre-leased, more than 21 days, at the latest as_of, x 12.
+- delinquency: SUM(past_due) at the latest as_of over occupied and notice units, minus what the other properties' combined delinquency rate (their SUM(past_due) / SUM(lease_rent), excluding this property, as the scanner does) would imply for this property's lease rent (one-time amount, not x 12).
+- loss_to_lease: monthly loss to lease at the latest as_of x 12.
+- expense_spike: the excess over the line's Dec-Sep (or earliest available) monthly average, summed over the elevated months (one-time unless the line has stayed elevated 3+ months, then the monthly excess x 12).
+- expirations: SUM(lease_rent) of leases ending in the peak month x 1 (one month of rent at risk).
+- other kinds: the most conservative defensible figure, and say how it was computed.`;

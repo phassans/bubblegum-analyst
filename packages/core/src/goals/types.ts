@@ -26,7 +26,15 @@ export interface WorkItem {
   /** Why the planner chose it, e.g. which signals it explains. */
   rationale: string;
   property?: string;
+  /** Patrol: key of the scanner signal this mainly explains. Stable across runs, so it anchors the fingerprint. */
+  signal?: string;
+  /** Patrol: keys of every signal it explains (includes `signal`). Novelty matches on any overlap. */
+  signals?: string[];
 }
+
+/** Deterministic key for a signal: rule|property|subject, lower-cased. */
+export const signalKey = (s: Pick<Signal, "rule" | "property" | "subject">) =>
+  [s.rule, s.property, s.subject].map((part) => part.trim().toLowerCase()).join("|");
 
 export const FINDING_KINDS = [
   "slow_turns",
@@ -55,6 +63,9 @@ export interface Investigation {
   impactUsdPerYear: number;
   confidence: "high" | "medium" | "low";
   sql: string[];
+  /** Copied from the work item: the scanner signals this explains. */
+  signal?: string;
+  signals?: string[];
 }
 
 /** Each entry in the progress log, by role. */
