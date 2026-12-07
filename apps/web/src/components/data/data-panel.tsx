@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { toast } from "sonner";
 import { useUpload } from "@/hooks/use-upload";
 import type { Scope } from "@/lib/scope";
 import type { UploadJson } from "@/lib/types";
-import { groupUploads } from "@/lib/uploads";
+import { groupUploads, matchesSearch } from "@/lib/uploads";
+import { FileSearch } from "./file-search";
 import { FileRow } from "./file-row";
 import { UploadZone } from "./upload-zone";
 
@@ -18,7 +20,9 @@ interface DataPanelProps {
 /** Left column: the files the analyst can see, with checkboxes that focus the chat on a subset. */
 export function DataPanel({ uploads, scope, onScopeChange, onDataChanged }: DataPanelProps) {
   const { upload, uploading } = useUpload(onDataChanged);
+  const [query, setQuery] = useState("");
   const files = uploads ?? [];
+  const visible = files.filter((f) => matchesSearch(f, query));
   const isChecked = (id: string) => scope === "all" || scope.includes(id);
 
   function toggle(id: string, checked: boolean) {
@@ -51,10 +55,27 @@ export function DataPanel({ uploads, scope, onScopeChange, onDataChanged }: Data
           )}
         </div>
         <UploadZone onFiles={(f) => void upload(f)} uploading={uploading} prominent={uploads !== undefined && files.length === 0} />
+        {files.length > 0 && <FileSearch value={query} onChange={setQuery} />}
+        {query && (
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>
+              {visible.length} of {files.length} files match
+            </span>
+            {visible.length > 0 && (
+              <button
+                type="button"
+                className="font-medium text-primary hover:underline"
+                onClick={() => onScopeChange(visible.length === files.length ? "all" : visible.map((f) => f.id))}
+              >
+                Focus chat on these
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pt-2 pb-4">
-        {groupUploads(files).map((group) => (
+        {groupUploads(visible).map((group) => (
           <section key={group.name}>
             <h3 className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group.name}</h3>
             <ul className="space-y-0.5">

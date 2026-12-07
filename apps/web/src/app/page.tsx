@@ -1,5 +1,5 @@
-import { Workspace } from "@/components/workspace";
+import { WorkspaceLoader } from "@/components/workspace-loader";
 
 export default function Home() {
-  return <Workspace />;
+  return <WorkspaceLoader />;
 }

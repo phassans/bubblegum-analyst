@@ -56,3 +56,13 @@ export function describeUpload(upload: UploadJson): { label: string; detail: str
       return { label: upload.fileName, detail: `${upload.tables.join(", ")} · ${upload.rowCount.toLocaleString()} rows` };
   }
 }
+
+/** Case-insensitive match on property, file name, summary and label: "maple", "t12", "2026-11", "PineTerrace_RentRoll". */
+export function matchesSearch(upload: UploadJson, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const haystack = [propertyOf(upload), upload.fileName, upload.summary, describeUpload(upload).label, ...upload.tables]
+    .join(" ")
+    .toLowerCase();
+  return q.split(/\s+/).every((term) => haystack.includes(term));
+}
