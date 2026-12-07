@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { IngestError, RENT_ROLL, ingestFile, type IngestResult, type Row } from "../src/ingest";
+import type { RawCell } from "../src/ingest/cells";
+import { parseT12 } from "../src/ingest/parsers/t12";
 
 const SAMPLE_DIR = join(import.meta.dirname, "../../../sample-data/out");
 
@@ -258,5 +260,55 @@ describe("rejecting files that are not spreadsheets", () => {
 
   it("refuses a sheet with a header but no rows", () => {
     expect(() => ingestFile({ fileName: "headers.csv", bytes: bytes("Name,Amount\n") })).toThrow(/no table found/);
+  });
+});
+
+describe("review regressions", () => {
+  const csv = (text: string) => new TextEncoder().encode(text);
+  const months = ["Jan 2026", "Feb 2026", "Mar 2026"];
+
+  it("does not merge an unrecognised 'Rent Roll' sheet into the canonical rent_roll table", () => {
+    const result = ingestFile({ fileName: "Rent Roll.csv", bytes: csv("Item,Amount\nA,1\nB,2\n") });
+    expect(result.partitions[0]?.table.name).toBe("rent_roll_upload");
+  });
+
+  it("handles generic sheets with very many rows", () => {
+    const rows = Array.from({ length: 150_000 }, (_, i) => `${i},${i % 7}`).join("\n");
+    const result = ingestFile({ fileName: "ledger.csv", bytes: csv(`id,value\n${rows}\n`) });
+    expect(result.partitions[0]?.rows).toHaveLength(150_000);
+  });
+
+  // Called directly: these minimal grids are too small for format detection to call them T12s.
+  const t12 = (rows: RawCell[][]) =>
+    parseT12({
+      fileName: "t12.xlsx",
+      sheetName: "Sheet1",
+      sheetCount: 1,
+      grid: [["Elm Street Apartments"], ["12 Month Statement"], [], ...rows],
+      headerRow: 3,
+    });
+
+  it("keeps account-only T12 names and skips their total lines", () => {
+    const result = t12([
+      ["GL Account", ...months, "Total"],
+      ["Rental Income", null, null, null, null],
+      ["4000 - Rent", 100, 100, 100, 300],
+      ["Total Rental Income", 100, 100, 100, 300],
+    ]);
+    const rows = result.partitions[0]?.rows ?? [];
+    expect(new Set(rows.map((r) => r.account_name))).toEqual(new Set(["4000 - Rent"]));
+    expect(rows.every((r) => r.section === "rental_income")).toBe(true);
+  });
+
+  it("does not treat a zero-activity line as a section heading", () => {
+    const result = t12([
+      ["Account", "Account Name", ...months, "Total"],
+      [null, "Operating Expenses", null, null, null, null],
+      ["6100", "Pest Control", "-", "-", "-", "-"],
+      ["6200", "Repairs", 50, 50, 50, 150],
+    ]);
+    const repairs = (result.partitions[0]?.rows ?? []).filter((r) => r.account_name === "Repairs");
+    expect(repairs).toHaveLength(3);
+    expect(repairs.every((r) => r.section === "expense")).toBe(true);
   });
 });

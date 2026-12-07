@@ -29,7 +29,12 @@ export function groupUploads(uploads: UploadJson[]): FileGroup[] {
 }
 
 function sortKey(upload: UploadJson): string {
-  return upload.format === "t12" ? "0" : (upload.partitionKeys[0]?.split("|")[1] ?? upload.createdAt);
+  return upload.format === "t12" ? "0" : (asOfDate(upload) ?? upload.createdAt);
+}
+
+/** The rent roll's as-of date: the partition key shaped "Property|YYYY-MM-DD" (a workbook may also hold generic sheets). */
+function asOfDate(upload: UploadJson): string | undefined {
+  return upload.partitionKeys.map((key) => key.split("|")[1]).find((part) => part !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(part));
 }
 
 /** Short label and detail line for a file row. */
@@ -44,7 +49,7 @@ export function describeUpload(upload: UploadJson): { label: string; detail: str
   switch (upload.format) {
     case "yardi_rent_roll":
     case "grouped_rent_roll": {
-      const asOf = upload.partitionKeys[0]?.split("|")[1];
+      const asOf = asOfDate(upload);
       return { label: asOf ? `Rent roll · ${fullDate.format(new Date(asOf))}` : "Rent roll", detail };
     }
     case "t12": {

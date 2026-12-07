@@ -1,5 +1,5 @@
 import { T12 } from "../canonical";
-import { cellAt, textOrNull, toMonthStart, toNumber, type RawCell } from "../cells";
+import { cellAt, isBlank, textOrNull, toMonthStart, toNumber, type RawCell } from "../cells";
 import { headerLabels } from "../columns";
 import { IngestError } from "../errors";
 import { toSnakeCase } from "../names";
@@ -60,7 +60,7 @@ export function parseT12(input: ParserInput): SheetResult {
     if (!name) continue;
     const amounts = columns.months.map(({ index, month }) => ({ month, amount: toNumber(cellAt(row, index)) }));
 
-    if (amounts.every(({ amount }) => amount === null)) {
+    if (isHeading(row, columns)) {
       section = sectionFor(name);
       continue;
     }
@@ -103,10 +103,28 @@ function findColumns(header: readonly RawCell[]): Columns {
   });
   return {
     account: account === -1 ? null : account,
-    name: name === -1 ? (account === -1 ? null : account + 1) : name,
+    name: name !== -1 ? name : nameBesideAccount(account, months),
     total: total === -1 ? null : total,
     months,
   };
+}
+
+/** Without a name header, names sit right of the account column, unless that column is already a month. */
+function nameBesideAccount(account: number, months: readonly { index: number }[]): number | null {
+  if (account === -1) return null;
+  return months.some(({ index }) => index === account + 1) ? account : account + 1;
+}
+
+/**
+ * A section heading has empty amount cells and no account number. A line with "-" or 0 in
+ * every month is a real account with no activity, and must not change the section.
+ */
+function isHeading(row: readonly RawCell[], columns: Columns): boolean {
+  const accountText = columns.account !== null && columns.account !== columns.name ? textOrNull(cellAt(row, columns.account)) : null;
+  if (accountText && /\d/.test(accountText)) return false;
+  return [...columns.months.map(({ index }) => index), ...(columns.total === null ? [] : [columns.total])].every((index) =>
+    isBlank(cellAt(row, index)),
+  );
 }
 
 /** Unknown headings still group their lines, under a snake_case name of the heading. */

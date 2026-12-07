@@ -1,12 +1,14 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { get, put } from "@vercel/blob";
+import { del, get, put } from "@vercel/blob";
 import { env } from "../config";
 
 /** Durable bytes by key. Uploaded sources and Parquet partitions live here. */
 export interface FileStore {
   put(key: string, bytes: Uint8Array, contentType?: string): Promise<void>;
   get(key: string): Promise<Uint8Array>;
+  /** Missing keys are ignored. */
+  delete(keys: string[]): Promise<void>;
 }
 
 /** Private Vercel Blob store: spreadsheets are client data, never public URLs. */
@@ -25,6 +27,10 @@ class BlobFileStore implements FileStore {
     if (!result || result.statusCode !== 200) throw new Error(`Blob not found: ${key}`);
     return new Uint8Array(await new Response(result.stream).arrayBuffer());
   }
+
+  async delete(keys: string[]) {
+    if (keys.length > 0) await del(keys);
+  }
 }
 
 /** Local development store under LOCAL_DATA_DIR. */
@@ -39,6 +45,10 @@ class LocalFileStore implements FileStore {
 
   async get(key: string) {
     return new Uint8Array(await readFile(this.resolve(key)));
+  }
+
+  async delete(keys: string[]) {
+    await Promise.all(keys.map((key) => rm(this.resolve(key), { force: true })));
   }
 
   private resolve(key: string) {

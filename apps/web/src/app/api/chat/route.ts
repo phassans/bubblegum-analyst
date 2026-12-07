@@ -42,8 +42,8 @@ export async function POST(request: Request) {
     uiMessages: messages,
     originalMessages: messages,
     generateMessageId: messageId,
-    abortSignal: request.signal,
-    // Keep reading the model stream even if the browser goes away, so onEnd still saves the answer.
+    // No abortSignal: closing the tab must not cut the answer short. The model stream is
+    // drained server-side even if the browser goes away, so onEnd saves the full answer.
     consumeSseStream: consumeStream,
     onEnd: async ({ messages: finished }) => {
       await chatStore.save(id, finished, focus);

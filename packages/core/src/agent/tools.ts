@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { catalog, profileTables } from "../catalog";
+import { ALL_DATA, catalog, profileTables } from "../catalog";
 import { isEmailConfigured } from "../config";
 import type { Destination } from "../db";
 import { isValidEmail, teamsDestinations, upsertDestination } from "../delivery";
@@ -68,6 +68,7 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
             scope: scope?.uploadIds ? `Only ${uploads.length} selected file(s)` : "All uploaded data",
             tables: profiles,
             uploads: uploads.map((u) => ({ file: u.fileName, summary: u.summary, notes: u.notes })),
+            ...(scope?.uploadIds ? { tablesOutsideFocus: await tablesOutside(tables) } : {}),
           };
         }),
     }),
@@ -77,8 +78,12 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
       inputSchema: z.object({
         purpose: z.string().describe("One line: what this query computes"),
         sql: SqlSchema,
+        allData: z
+          .boolean()
+          .optional()
+          .describe("Ignore the chat's file focus. Only to preview a schedule's query, since schedules run on all data."),
       }),
-      execute: ({ sql }) => safely(() => runQuery(sql)),
+      execute: ({ sql, allData }) => safely(() => runQuery(sql, 50, allData ? ALL_DATA : context.scope)),
     }),
 
     make_chart: tool({
@@ -112,9 +117,10 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
           const destination = await resolveDestination(context, deliverTo, email);
           nextRun(cadence as Cadence);
           // Compile check against all data: schedules always run on the latest full dataset.
-          if (action.type !== "message") await runQuery(action.sql, 1, undefined);
+          if (action.type !== "message") await runQuery(action.sql, 1, ALL_DATA);
           const created = await scheduleService.create({
             destinationId: destination.id,
+            ownerDestinationId: context.destination.id,
             title,
             cadence: cadence as Cadence,
             action: action as ScheduleAction,
@@ -130,27 +136,38 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
     }),
 
     list_schedules: tool({
-      description: "List active schedules for this conversation.",
+      description: "List active schedules created in this conversation, wherever they deliver.",
       inputSchema: z.object({}),
       execute: () =>
         safely(async () =>
-          (await scheduleService.list(context.destination.id)).map((s) => ({
+          (await scheduleService.list({ owner: context.destination.id })).map((s) => ({
             id: s.id,
             title: s.title,
             action: s.action,
             status: s.status,
             cadence: s.cadence,
+            deliversTo: s.destinationId === context.destination.id ? "here" : "elsewhere (Teams or email)",
             nextRun: s.nextRunAt ? formatInZone(new Date(s.nextRunAt), context.timezone) : null,
           })),
         ),
     }),
 
     cancel_schedule: tool({
-      description: "Cancel a schedule by id.",
+      description: "Cancel a schedule created in this conversation, by id.",
       inputSchema: z.object({ id: z.string().uuid() }),
-      execute: ({ id }) => safely(async () => ({ cancelled: (await scheduleService.cancel(id)).title })),
+      execute: ({ id }) =>
+        safely(async () => ({ cancelled: (await scheduleService.cancel(id, { owner: context.destination.id })).title })),
     }),
   };
+}
+
+/** Tables the focus hides, by name and columns: enough to write a schedule's query, which runs on all data. */
+async function tablesOutside(inFocus: { name: string }[]) {
+  const focused = new Set(inFocus.map((t) => t.name));
+  const all = await catalog.listTables(ALL_DATA);
+  return all
+    .filter((t) => !focused.has(t.name))
+    .map((t) => ({ name: t.name, columns: t.columns.map((c) => `${c.name} ${c.type}`), usableFor: "schedules only (run_sql with allData: true)" }));
 }
 
 export type AnalystTools = ReturnType<typeof buildTools>;

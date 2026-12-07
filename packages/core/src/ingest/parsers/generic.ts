@@ -1,3 +1,4 @@
+import { CANONICAL_TABLES } from "../canonical";
 import { cellAt, cellText, isBlank, isBlankRow, toNumber, type RawCell } from "../cells";
 import { fileStem, toIdentifier, toSnakeCase } from "../names";
 import { reconcile, sum } from "../reconcile";
@@ -25,7 +26,8 @@ export function parseGeneric(input: ParserInput): SheetResult {
   const dataRows = body.filter((row) => !isTotalRow(row));
   const totalRows = body.filter(isTotalRow);
 
-  const width = Math.max(header.length, ...dataRows.map((row) => row.length));
+  // reduce, not Math.max(...rows): spreading 100k+ rows overflows the call stack.
+  const width = dataRows.reduce((max, row) => Math.max(max, row.length), header.length);
   const indexes = [...Array(width).keys()].filter(
     (index) => !isBlank(cellAt(header, index)) || dataRows.some((row) => !isBlank(cellAt(row, index))),
   );
@@ -45,7 +47,7 @@ export function parseGeneric(input: ParserInput): SheetResult {
   );
 
   const stem = fileStem(fileName);
-  const tableName = toIdentifier(sheetCount > 1 ? `${stem}_${sheetName}` : stem, "uploaded_sheet");
+  const tableName = avoidCanonicalName(toIdentifier(sheetCount > 1 ? `${stem}_${sheetName}` : stem, "uploaded_sheet"));
   const notes = [
     ...(headerRow > 0 ? [`Skipped ${headerRow} title rows above the header.`] : []),
     ...(totalRows.length > 0 ? [`Dropped ${totalRows.length} total rows so sums are not double-counted.`] : []),
@@ -64,6 +66,13 @@ export function parseGeneric(input: ParserInput): SheetResult {
     notes,
     reconciliation: totalRows.length === 1 && totalRows[0] ? grandTotalChecks(totalRows[0], fields, rows) : [],
   };
+}
+
+const CANONICAL_NAMES = new Set<string>(CANONICAL_TABLES.map((table) => table.name));
+
+/** "Rent Roll.xlsx" in an unknown layout must not merge into the canonical rent_roll table. */
+function avoidCanonicalName(name: string): string {
+  return CANONICAL_NAMES.has(name) ? `${name}_upload` : name;
 }
 
 function isTotalRow(row: readonly RawCell[]): boolean {

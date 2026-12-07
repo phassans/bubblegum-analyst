@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, tablePartitions, uploads, type TablePartitionRow, type Upload } from "../db";
 import type { ColumnSpec, IngestResult, SourceFile } from "../ingest/types";
 import { rowsToParquet, withSealedDatabase, type SealedDatabase, type TableSource } from "../query";
@@ -52,7 +52,12 @@ export const catalog = {
     await store.put(sourceKey, source.bytes);
     await db().update(uploads).set({ sourceKey }).where(eq(uploads.id, upload.id));
 
+    const replacedKeys: string[] = [];
     for (const partition of result.partitions) {
+      const previous = await db().query.tablePartitions.findFirst({
+        where: and(eq(tablePartitions.tableName, partition.table.name), eq(tablePartitions.partitionKey, partition.partitionKey)),
+      });
+      if (previous) replacedKeys.push(previous.storageKey);
       const storageKey = `tables/${partition.table.name}/${upload.id}-${safeName(partition.partitionKey)}.parquet`;
       await store.put(storageKey, await rowsToParquet(partition.table, partition.rows));
       const values = {
@@ -70,6 +75,7 @@ export const catalog = {
         .values(values)
         .onConflictDoUpdate({ target: [tablePartitions.tableName, tablePartitions.partitionKey], set: values });
     }
+    await discardFiles(replacedKeys);
     return { ...upload, sourceKey };
   },
 
@@ -111,8 +117,13 @@ export const catalog = {
   },
 
   /** Remove an upload and the table slices it provided (cascade). */
+  /** Remove an upload, its table slices (cascade) and their stored files. */
   async removeUpload(id: string): Promise<void> {
+    const upload = await db().query.uploads.findFirst({ where: eq(uploads.id, id) });
+    if (!upload) return;
+    const partitions = await db().select().from(tablePartitions).where(eq(tablePartitions.uploadId, id));
     await db().delete(uploads).where(eq(uploads.id, id));
+    await discardFiles([upload.sourceKey, ...partitions.map((p) => p.storageKey)]);
   },
 
   /** Open a sealed, in-memory database over the tables in scope and always close it. */
@@ -133,18 +144,59 @@ async function partitionsIn(scope: DataScope): Promise<TablePartitionRow[]> {
   return query.where(inArray(tablePartitions.uploadId, scope.uploadIds));
 }
 
-/** Parquet keys are immutable (they embed the upload id), so caching bytes per process is safe. */
+/**
+ * Parquet keys are immutable (they embed the upload id), so caching bytes per process is safe.
+ * Bounded by total bytes, least recently used first out, so the long-running worker cannot grow forever.
+ */
+const MAX_CACHE_BYTES = 256 * 1024 * 1024;
 const parquetCache = new Map<string, Uint8Array>();
+let cachedBytes = 0;
+
+function cacheGet(key: string): Uint8Array | undefined {
+  const bytes = parquetCache.get(key);
+  if (bytes) {
+    parquetCache.delete(key);
+    parquetCache.set(key, bytes); // mark as recently used
+  }
+  return bytes;
+}
+
+function cacheSet(key: string, bytes: Uint8Array) {
+  cacheEvict(key);
+  parquetCache.set(key, bytes);
+  cachedBytes += bytes.byteLength;
+  for (const oldest of parquetCache.keys()) {
+    if (cachedBytes <= MAX_CACHE_BYTES) break;
+    cacheEvict(oldest);
+  }
+}
+
+function cacheEvict(key: string) {
+  const bytes = parquetCache.get(key);
+  if (!bytes) return;
+  parquetCache.delete(key);
+  cachedBytes -= bytes.byteLength;
+}
+
+/** Best effort: a leftover file costs storage, not correctness, so failures are logged, not thrown. */
+async function discardFiles(keys: string[]) {
+  for (const key of keys) cacheEvict(key);
+  try {
+    await fileStore().delete(keys);
+  } catch (error) {
+    console.warn("Could not delete stored files", keys, error);
+  }
+}
 
 async function loadTableSources(partitions: TablePartitionRow[]): Promise<TableSource[]> {
   const store = fileStore();
   const grouped = new Map<string, Uint8Array[]>();
   await Promise.all(
     partitions.map(async (row) => {
-      let bytes = parquetCache.get(row.storageKey);
+      let bytes = cacheGet(row.storageKey);
       if (!bytes) {
         bytes = await store.get(row.storageKey);
-        parquetCache.set(row.storageKey, bytes);
+        cacheSet(row.storageKey, bytes);
       }
       const list = grouped.get(row.tableName) ?? [];
       list.push(bytes);

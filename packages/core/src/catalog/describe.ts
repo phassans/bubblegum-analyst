@@ -23,21 +23,20 @@ const MAX_LISTED_VALUES = 15;
  * it needs to write correct filters (exact property names, which as_of dates exist).
  */
 export async function profileTables(database: SealedDatabase, tables: TableInfo[]): Promise<TableProfile[]> {
-  return Promise.all(
-    tables.map(async (table) => ({
-      name: table.name,
-      description: table.description,
-      rowCount: table.rowCount,
-      columns: await Promise.all(
-        table.columns.map(async (column): Promise<ColumnProfile> => {
-          const profile: ColumnProfile = { name: column.name, type: column.type, description: column.description };
-          if (column.type !== "VARCHAR" && column.type !== "DATE") return profile;
-          const values = await distinctValues(database, table.name, column.name);
-          return values ? { ...profile, values } : profile;
-        }),
-      ),
-    })),
-  );
+  // Sequential on purpose: queries share one connection, and a timed-out query's
+  // interrupt() would cancel whichever query happened to be running.
+  const profiles: TableProfile[] = [];
+  for (const table of tables) {
+    const columns: ColumnProfile[] = [];
+    for (const column of table.columns) {
+      const profile: ColumnProfile = { name: column.name, type: column.type, description: column.description };
+      const values =
+        column.type === "VARCHAR" || column.type === "DATE" ? await distinctValues(database, table.name, column.name) : undefined;
+      columns.push(values ? { ...profile, values } : profile);
+    }
+    profiles.push({ name: table.name, description: table.description, rowCount: table.rowCount, columns });
+  }
+  return profiles;
 }
 
 async function distinctValues(database: SealedDatabase, table: string, column: string) {

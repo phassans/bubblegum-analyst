@@ -1,4 +1,4 @@
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
 import { db, schedules, type Schedule } from "../db";
 import { nextRun } from "./cadence";
 import { temporalScheduleEngine, type ScheduleEngine } from "./engine";
@@ -6,6 +6,7 @@ import type { Cadence, ScheduleAction } from "./types";
 
 export interface NewSchedule {
   destinationId: string;
+  ownerDestinationId?: string;
   title: string;
   cadence: Cadence;
   action: ScheduleAction;
@@ -31,13 +32,12 @@ export function createScheduleService(engine: ScheduleEngine = temporalScheduleE
       return { ...row, nextRunAt: next.toISOString() };
     },
 
-    async list(destinationId?: string): Promise<ScheduleView[]> {
+    /** All non-cancelled schedules, or only those created by one conversation. */
+    async list(filter: { owner?: string } = {}): Promise<ScheduleView[]> {
       const rows = await db()
         .select()
         .from(schedules)
-        .where(
-          and(ne(schedules.status, "cancelled"), destinationId ? eq(schedules.destinationId, destinationId) : undefined),
-        )
+        .where(and(ne(schedules.status, "cancelled"), filter.owner ? ownedBy(filter.owner) : undefined))
         .orderBy(desc(schedules.createdAt));
       return rows.map(withNextRun);
     },
@@ -46,9 +46,13 @@ export function createScheduleService(engine: ScheduleEngine = temporalScheduleE
       return db().query.schedules.findFirst({ where: eq(schedules.id, id) });
     },
 
-    async cancel(id: string): Promise<Schedule> {
+    /** With `owner`, only a schedule created by that conversation can be cancelled (agent tools). */
+    async cancel(id: string, filter: { owner?: string } = {}): Promise<Schedule> {
       const row = await this.get(id);
       if (!row) throw new Error(`No schedule with id ${id}`);
+      if (filter.owner && (row.ownerDestinationId ?? row.destinationId) !== filter.owner) {
+        throw new Error(`Schedule ${id} was not created in this conversation.`);
+      }
       await engine.unregister(row);
       const [updated] = await db().update(schedules).set({ status: "cancelled" }).where(eq(schedules.id, id)).returning();
       return updated ?? row;
@@ -60,6 +64,11 @@ export function createScheduleService(engine: ScheduleEngine = temporalScheduleE
       await engine.trigger(row);
     },
   };
+}
+
+/** Rows from before owners were recorded fall back to their delivery destination. */
+function ownedBy(owner: string) {
+  return or(eq(schedules.ownerDestinationId, owner), and(isNull(schedules.ownerDestinationId), eq(schedules.destinationId, owner)));
 }
 
 function withNextRun(row: Schedule): ScheduleView {

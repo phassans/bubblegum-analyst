@@ -107,7 +107,7 @@ Load only the tables a query names (done), read Parquet lazily via views (done),
 
 `sample-data/` contains a generator for **synthetic, deliberately messy** files (three properties, two rent-roll dates, three T12s; all fictional) with planted findings and an answer key.
 
-- `pnpm --filter @bubblegum/core test`: 69 ingestion tests against the answer key (unit counts, vacancy, delinquency with the subtotal trap, June expirations, T12 amounts, reconciliation, rejection of non-spreadsheets).
+- `pnpm --filter @bubblegum/core test`: 73 ingestion tests against the answer key (unit counts, vacancy, delinquency with the subtotal trap, June expirations, T12 amounts, reconciliation, rejection of non-spreadsheets).
 - `pnpm --filter @bubblegum/core eval`: asks the agent the 12 answer-key questions. Current result: 11/12 exact; the 12th is a follow-up question that is ambiguous when asked alone.
 - `pnpm --filter @bubblegum/core smoke`: end to end without the model: query the catalog, prove the sandbox blocks file access, multi-statement SQL and settings changes, and deliver a one-off scheduled message through Temporal.
 

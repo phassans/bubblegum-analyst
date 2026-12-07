@@ -53,6 +53,8 @@ export const destinations = pgTable(
 export const schedules = pgTable("schedules", {
   id: id(),
   destinationId: uuid("destination_id").references(() => destinations.id).notNull(),
+  /** The conversation that created it (may differ from where it delivers, e.g. "email me"). Null: created outside chat. */
+  ownerDestinationId: uuid("owner_destination_id").references(() => destinations.id),
   title: text("title").notNull(),
   cadence: jsonb("cadence").$type<Cadence>().notNull(),
   action: jsonb("action").$type<ScheduleAction>().notNull(),
