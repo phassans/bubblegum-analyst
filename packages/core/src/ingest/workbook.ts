@@ -2,14 +2,12 @@ import * as XLSX from "xlsx";
 import type { SourceFile } from "./types";
 import { isBlankRow, type Grid, type RawCell } from "./cells";
 import { IngestError } from "./errors";
+import { detectSpreadsheetKind } from "./file-type";
 
 export interface Sheet {
   name: string;
   grid: Grid;
 }
-
-/** Text formats are decoded by us and parsed with `raw` so SheetJS does not guess types; our cell helpers do. */
-const TEXT_EXTENSIONS = new Set(["csv", "tsv", "txt"]);
 
 /** Reads xlsx/xls/csv bytes into one raw grid per sheet, dropping sheets with no data. */
 export function readWorkbook(file: SourceFile): Sheet[] {
@@ -17,7 +15,8 @@ export function readWorkbook(file: SourceFile): Sheet[] {
     throw new IngestError("empty", `${file.fileName} is empty.`);
   }
 
-  const workbook = parseWorkbook(file);
+  const kind = detectSpreadsheetKind(file);
+  const workbook = parseWorkbook(file, kind === "csv" || kind === "tsv");
   const sheets = workbook.SheetNames.map((name) => ({ name, grid: readGrid(workbook.Sheets[name]) }));
   const withData = sheets.filter((sheet) => sheet.grid.length > 0);
   if (withData.length === 0) {
@@ -26,9 +25,10 @@ export function readWorkbook(file: SourceFile): Sheet[] {
   return withData;
 }
 
-function parseWorkbook(file: SourceFile): XLSX.WorkBook {
+/** Text formats are decoded by us and parsed with `raw` so SheetJS does not guess types; our cell helpers do. */
+function parseWorkbook(file: SourceFile, isText: boolean): XLSX.WorkBook {
   try {
-    if (TEXT_EXTENSIONS.has(extensionOf(file.fileName))) {
+    if (isText) {
       const text = new TextDecoder("utf-8").decode(file.bytes).replace(/^﻿/, "");
       return XLSX.read(text, { type: "string", raw: true });
     }
@@ -57,9 +57,4 @@ function toRawCell(value: unknown): RawCell {
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
   if (value instanceof Date) return value;
   return null;
-}
-
-function extensionOf(fileName: string): string {
-  const dot = fileName.lastIndexOf(".");
-  return dot === -1 ? "" : fileName.slice(dot + 1).toLowerCase();
 }

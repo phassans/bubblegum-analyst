@@ -239,3 +239,24 @@ describe("errors", () => {
     expect(() => ingestFile({ fileName: "blank.csv", bytes: new TextEncoder().encode(",,\n,,\n") })).toThrow(/no data/);
   });
 });
+
+describe("rejecting files that are not spreadsheets", () => {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+
+  it("refuses unsupported extensions", () => {
+    expect(() => ingestFile({ fileName: "notes.txt", bytes: bytes("hello") })).toThrow(/not supported/);
+  });
+
+  it("refuses random bytes named .xlsx", () => {
+    const random = new Uint8Array(2000).map((_, i) => (i * 7919) % 256);
+    expect(() => ingestFile({ fileName: "garbage.xlsx", bytes: random })).toThrow(/not a valid Excel workbook/);
+  });
+
+  it("refuses binary content named .csv", () => {
+    expect(() => ingestFile({ fileName: "data.csv", bytes: new Uint8Array([1, 0, 2, 0, 3]) })).toThrow(/not a valid text file/);
+  });
+
+  it("refuses a sheet with a header but no rows", () => {
+    expect(() => ingestFile({ fileName: "headers.csv", bytes: bytes("Name,Amount\n") })).toThrow(/no table found/);
+  });
+});

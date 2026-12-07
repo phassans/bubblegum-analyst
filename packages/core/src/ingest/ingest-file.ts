@@ -1,3 +1,4 @@
+import { IngestError } from "./errors";
 import { detectFormat } from "./detect";
 import { parseGeneric } from "./parsers/generic";
 import { parseGroupedRentRoll } from "./parsers/grouped-rent-roll";
@@ -32,12 +33,17 @@ export function ingestFile(file: SourceFile): IngestResult {
     });
   });
 
+  const partitions = results.flatMap((result) => result.partitions);
+  if (partitions.every((p) => p.rows.length === 0)) {
+    throw new IngestError("no_table", `${file.fileName}: no table found. Expected a header row followed by data rows.`);
+  }
+
   return {
     fileName: file.fileName,
     // A workbook is described by its most specific content: a T12 with a notes sheet is still a T12.
     format: results.find((result) => result.format !== "generic")?.format ?? "generic",
     summary: results.map((result) => result.summary).join("; "),
-    partitions: results.flatMap((result) => result.partitions),
+    partitions,
     notes: results.flatMap((result) => result.notes),
     reconciliation: results.flatMap((result) => result.reconciliation),
   };
