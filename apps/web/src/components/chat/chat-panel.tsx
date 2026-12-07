@@ -1,9 +1,9 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import { DefaultChatTransport, type UIMessage } from "ai";
 import { ArrowUp, Loader2, SquarePen, Square } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { usePolling } from "@/hooks/use-polling";
@@ -14,6 +14,12 @@ import { ScopeBar } from "./scope-bar";
 import { Suggestions } from "./suggestions";
 
 interface ChatPanelProps {
+  /** Mount a new panel (key) per chat: useChat state belongs to one conversation. */
+  chatId: string;
+  initialMessages: UIMessage[];
+  /** Left side of the header, e.g. the chat history menu. */
+  toolbar?: ReactNode;
+  onNewChat: () => void;
   scope: Scope;
   fileCount: number;
   onResetScope: () => void;
@@ -21,13 +27,25 @@ interface ChatPanelProps {
   onTurnFinished?: () => void;
 }
 
-export function ChatPanel({ scope, fileCount, onResetScope, onTurnFinished }: ChatPanelProps) {
+export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, fileCount, onResetScope, onTurnFinished }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const [transport] = useState(
-    () => new DefaultChatTransport({ api: "/api/chat", body: () => ({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }) }),
+    () =>
+      new DefaultChatTransport({
+        api: "/api/chat",
+        // The server owns history: send only the new message plus request options.
+        prepareSendMessagesRequest: ({ id, messages, body }) => ({
+          body: { ...body, id, message: messages.at(-1), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+        }),
+      }),
   );
-  const { messages, sendMessage, setMessages, status, stop, error } = useChat({ transport, onFinish: () => onTurnFinished?.() });
+  const { messages, sendMessage, status, stop, error } = useChat({
+    id: chatId,
+    messages: initialMessages,
+    transport,
+    onFinish: () => onTurnFinished?.(),
+  });
   const busy = status === "submitted" || status === "streaming";
   const targets = usePolling<ShareTargets>("/api/share", 30_000);
   const noFiles = scope !== "all" && scope.length === 0;
@@ -45,9 +63,10 @@ export function ChatPanel({ scope, fileCount, onResetScope, onTurnFinished }: Ch
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b px-6">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+        {toolbar}
         <ScopeBar scope={scope} total={fileCount} onReset={onResetScope} />
-        <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => setMessages([])} disabled={busy || messages.length === 0}>
+        <Button variant="ghost" size="sm" className="ml-auto shrink-0 text-muted-foreground" onClick={onNewChat} disabled={busy || messages.length === 0}>
           <SquarePen className="size-4" />
           New chat
         </Button>

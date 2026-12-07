@@ -1,25 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { ActivityPanel } from "@/components/activity/activity-panel";
+import { ChatHistory } from "@/components/chat/chat-history";
 import { ChatPanel } from "@/components/chat/chat-panel";
 import { DataPanel } from "@/components/data/data-panel";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { useChatSession } from "@/hooks/use-chat-session";
 import { usePolling } from "@/hooks/use-polling";
+import type { ChatSnapshot, ChatSummaryJson } from "@/lib/chats";
 import type { Scope } from "@/lib/scope";
 import type { NotificationJson, ScheduleJson, UploadJson } from "@/lib/types";
 
 /**
  * Three resizable columns: data and focus on the left, chat in the middle,
- * schedules and inbox on the right. Column widths are remembered per browser.
+ * schedules and inbox on the right. Column widths are remembered per browser;
+ * the open chat is in the URL and its messages are saved on the server.
  */
 export function Workspace() {
   const uploads = usePolling<UploadJson[]>("/api/uploads", 60_000);
   const schedules = usePolling<ScheduleJson[]>("/api/schedules", 15_000);
   const inbox = usePolling<NotificationJson[]>("/api/inbox", 5_000);
+  const chats = usePolling<ChatSummaryJson[]>("/api/chats", 60_000);
   const [scope, setScope] = useState<Scope>("all");
   const layout = useDefaultLayout({ id: "workspace-columns", onlySaveAfterUserInteractions: true });
+
+  // Reopening a chat restores the file focus it was using.
+  const restoreFocus = useCallback((snapshot: ChatSnapshot) => setScope(snapshot.uploadIds ?? "all"), []);
+  const { session, open, startNew } = useChatSession(restoreFocus);
+
+  const currentTitle = chats.data?.find((c) => c.id === session?.id)?.title ?? "New chat";
+
+  function newChat() {
+    setScope("all");
+    startNew();
+  }
 
   return (
     <ResizablePanelGroup orientation="horizontal" defaultLayout={layout.defaultLayout} onLayoutChanged={layout.onLayoutChanged} className="bg-background">
@@ -36,12 +52,33 @@ export function Workspace() {
       <ResizableHandle withHandle />
 
       <ResizablePanel id="chat" defaultSize="58" minSize="35" className="min-w-0">
-        <ChatPanel
-          scope={scope}
-          fileCount={uploads.data?.length ?? 0}
-          onResetScope={() => setScope("all")}
-          onTurnFinished={() => void schedules.refresh()}
-        />
+        {session && (
+          <ChatPanel
+            key={session.id}
+            chatId={session.id}
+            initialMessages={session.snapshot?.messages ?? []}
+            toolbar={
+              <ChatHistory
+                chats={chats.data}
+                currentId={session.id}
+                currentTitle={currentTitle}
+                onOpen={(id) => void open(id)}
+                onDeleted={(id) => {
+                  void chats.refresh();
+                  if (id === session.id) newChat();
+                }}
+              />
+            }
+            onNewChat={newChat}
+            scope={scope}
+            fileCount={uploads.data?.length ?? 0}
+            onResetScope={() => setScope("all")}
+            onTurnFinished={() => {
+              void schedules.refresh();
+              void chats.refresh();
+            }}
+          />
+        )}
       </ResizablePanel>
 
       <ResizableHandle withHandle />

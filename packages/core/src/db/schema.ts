@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { UIMessage } from "ai";
 import type { ColumnSpec, ReconciliationCheck, SourceFormat } from "../ingest/types";
 import type { Cadence, ScheduleAction } from "../schedules/types";
 
@@ -76,8 +77,34 @@ export const notifications = pgTable("notifications", {
   createdAt: createdAt(),
 });
 
+/** A web conversation. Teams conversations keep their memory in Chat SDK thread state. */
+export const chats = pgTable("chats", {
+  /** Client-generated, so a new chat has a stable id (and URL) before its first answer. */
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  /** File focus to restore when the chat is reopened; null = all data. */
+  uploadIds: jsonb("upload_ids").$type<string[] | null>(),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One row per UI message, so long chats append instead of rewriting a blob. */
+export const chatMessages = pgTable(
+  "chat_messages",
+  {
+    id: text("id").primaryKey(),
+    chatId: text("chat_id").references(() => chats.id, { onDelete: "cascade" }).notNull(),
+    position: integer("position").notNull(),
+    role: text("role").$type<UIMessage["role"]>().notNull(),
+    message: jsonb("message").$type<UIMessage>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("chat_messages_by_chat").on(t.chatId, t.position)],
+);
+
 export type Upload = typeof uploads.$inferSelect;
 export type TablePartitionRow = typeof tablePartitions.$inferSelect;
 export type Destination = typeof destinations.$inferSelect;
 export type Schedule = typeof schedules.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
+export type Chat = typeof chats.$inferSelect;
