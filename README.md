@@ -116,7 +116,7 @@ Load only the tables a query names (done), read Parquet lazily via views (done),
 ```
 apps/
   web/        Next.js app (Vercel): UI, route handlers, Teams webhook
-  worker/     Temporal worker (Railway): runs scheduled jobs
+  worker/     Temporal worker (Vercel Daemon): runs scheduled jobs
 packages/
   core/       Shared domain logic
     ingest/     file type check, workbook reader, format detection, parsers, reconciliation
