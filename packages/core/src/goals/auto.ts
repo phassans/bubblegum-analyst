@@ -5,21 +5,31 @@ import { temporalClient, WORKFLOWS } from "../temporal";
 import { goalService, PatrolAlreadyRunningError } from "./service";
 
 /** Temporal ids for patrol's two automatic triggers. Fixed, so there is only ever one of each. */
-export const AUTO_PATROL_IDS = { daily: "patrol-daily", newData: "patrol-new-data" } as const;
+export const AUTO_PATROL_IDS = {
+  daily: "patrol-daily",
+  newData: "patrol-new-data",
+} as const;
 
 /** Signal name the upload hook sends; the debounce workflow listens for it. */
 export const NEW_DATA_SIGNAL = "newData";
+
+/** Query the debounce workflow answers, so the UI can say what it is doing. */
+export const NEW_DATA_PHASE_QUERY = "phase";
+export type NewDataPhase = "settling" | "waiting_for_running_patrol" | "starting";
 
 /** Uploads usually arrive in a batch (rent roll + T12 for several properties): wait this long for quiet. */
 export const NEW_DATA_QUIET_PERIOD = "2 minutes";
 
 export interface AutoPatrolStatus {
+  /** PATROL_AUTO: upload triggers and the daily schedule are wanted. */
   enabled: boolean;
+  /** The daily schedule exists in Temporal (missing until the worker has started, or if it failed to create it). */
+  scheduled: boolean;
   /** "Daily at 7:00 AM PST" */
   daily: string;
   nextRunAt: string | null;
-  /** New data was uploaded and patrol starts once uploads settle. */
-  waitingForUploads: boolean;
+  /** What the after-upload trigger is doing, if anything. */
+  afterUpload: NewDataPhase | null;
 }
 
 /**
@@ -40,8 +50,16 @@ export const autoPatrol = {
       }
       return;
     }
-    const spec = { cronExpressions: [PATROL_DAILY_CRON], timezone: DEFAULT_TIMEZONE };
-    const action = { type: "startWorkflow" as const, workflowType: WORKFLOWS.patrolTick, taskQueue: TEMPORAL_TASK_QUEUE, args: ["daily"] };
+    const spec = {
+      cronExpressions: [PATROL_DAILY_CRON],
+      timezone: DEFAULT_TIMEZONE,
+    };
+    const action = {
+      type: "startWorkflow" as const,
+      workflowType: WORKFLOWS.patrolTick,
+      taskQueue: TEMPORAL_TASK_QUEUE,
+      args: ["daily"],
+    };
     try {
       await client.schedule.create({
         scheduleId: AUTO_PATROL_IDS.daily,
@@ -74,9 +92,10 @@ export const autoPatrol = {
   },
 
   /** Activity body: start a patrol for an automatic trigger, or report that one is already running. */
-  async startFromTrigger(trigger: string): Promise<{ started: string } | { busy: true }> {
+  async startFromTrigger(trigger: string, key: string): Promise<{ started: string } | { busy: true }> {
     try {
-      return { started: (await goalService.startPatrol(trigger)).id };
+      // The key makes a retried activity return the patrol its first attempt started, not report it as busy.
+      return { started: (await goalService.startPatrol(trigger, key)).id };
     } catch (error) {
       if (error instanceof PatrolAlreadyRunningError) return { busy: true };
       throw error;
@@ -86,23 +105,44 @@ export const autoPatrol = {
   async status(): Promise<AutoPatrolStatus> {
     const { PATROL_AUTO, PATROL_DAILY_CRON, DEFAULT_TIMEZONE } = env();
     const daily = describeCadence({ type: "cron", cron: PATROL_DAILY_CRON, timezone: DEFAULT_TIMEZONE }, DEFAULT_TIMEZONE);
-    if (PATROL_AUTO === "off") return { enabled: false, daily, nextRunAt: null, waitingForUploads: false };
+    if (PATROL_AUTO === "off")
+      return {
+        enabled: false,
+        scheduled: false,
+        daily,
+        nextRunAt: null,
+        afterUpload: null,
+      };
     const client = await temporalClient();
     const [schedule, debounce] = await Promise.all([
-      client.schedule.getHandle(AUTO_PATROL_IDS.daily).describe().catch((error) => {
-        if (error instanceof ScheduleNotFoundError) return null;
-        throw error;
-      }),
-      client.workflow.getHandle(AUTO_PATROL_IDS.newData).describe().catch((error) => {
-        if (error instanceof WorkflowNotFoundError) return null;
-        throw error;
-      }),
+      client.schedule
+        .getHandle(AUTO_PATROL_IDS.daily)
+        .describe()
+        .catch((error) => {
+          if (error instanceof ScheduleNotFoundError) return null;
+          throw error;
+        }),
+      client.workflow
+        .getHandle(AUTO_PATROL_IDS.newData)
+        .describe()
+        .catch((error) => {
+          if (error instanceof WorkflowNotFoundError) return null;
+          throw error;
+        }),
     ]);
+    let afterUpload: NewDataPhase | null = null;
+    if (debounce?.status.name === "RUNNING") {
+      afterUpload = await client.workflow
+        .getHandle(AUTO_PATROL_IDS.newData)
+        .query<NewDataPhase>(NEW_DATA_PHASE_QUERY)
+        .catch(() => "settling" as const);
+    }
     return {
-      enabled: Boolean(schedule),
+      enabled: true,
+      scheduled: Boolean(schedule),
       daily,
       nextRunAt: schedule?.info.nextActionTimes[0]?.toISOString() ?? null,
-      waitingForUploads: debounce?.status.name === "RUNNING",
+      afterUpload,
     };
   },
 };

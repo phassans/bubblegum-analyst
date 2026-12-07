@@ -2,7 +2,7 @@
  * Workflow code runs in Temporal's deterministic sandbox: no I/O here, only
  * orchestration. Everything that touches the world is an activity.
  */
-import { ActivityFailure, condition, defineSignal, proxyActivities, setHandler, sleep, workflowInfo } from "@temporalio/workflow";
+import { ActivityFailure, condition, defineQuery, defineSignal, proxyActivities, setHandler, sleep, workflowInfo } from "@temporalio/workflow";
 import type * as activities from "./activities";
 
 const { runScheduleActivity } = proxyActivities<typeof activities>({
@@ -88,15 +88,27 @@ export async function goalWorkflow(goalId: string, kind: GoalKind): Promise<void
 
 /** Uploads signal this (see autoPatrol.newData in core); the name must match NEW_DATA_SIGNAL. */
 export const newDataSignal = defineSignal<[string]>("newData");
+/** The debounce workflow's current phase, for the Patrol page; the name must match NEW_DATA_PHASE_QUERY. */
+export const phaseQuery = defineQuery<"settling" | "waiting_for_running_patrol" | "starting">("phase");
+
+const AUTO_ATTEMPTS = 6;
+
+/** Daily schedule entry point: one firing, keyed by its own workflow run. */
+export async function patrolTickWorkflow(trigger: string): Promise<string> {
+  const { workflowId, runId } = workflowInfo();
+  return startPatrolWhenFree(trigger, `${workflowId}:${runId}`);
+}
 
 /**
- * An automatic patrol (daily schedule or after uploads). If a patrol is already running, wait and retry
- * rather than skip: the data it should look at may be newer than what the running cycle scanned.
+ * Start an automatic patrol. If one is already running, wait and retry rather than skip: the data this
+ * trigger should look at may be newer than what the running cycle scanned. The key makes retries idempotent.
  */
-export async function patrolTickWorkflow(trigger: string): Promise<string> {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const result = await goalSteps.startAutoPatrolActivity(trigger);
+async function startPatrolWhenFree(trigger: string, key: string, onBusy?: () => void): Promise<string> {
+  for (let attempt = 1; attempt <= AUTO_ATTEMPTS; attempt++) {
+    const result = await goalSteps.startAutoPatrolActivity(trigger, key);
     if ("started" in result) return result.started;
+    if (attempt === AUTO_ATTEMPTS) break;
+    onBusy?.();
     await sleep("5 minutes");
   }
   return "skipped: a patrol was running the whole time";
@@ -104,26 +116,39 @@ export async function patrolTickWorkflow(trigger: string): Promise<string> {
 
 /**
  * One instance at a time (fixed workflow id, started with signalWithStart on every upload). Waits until
- * uploads have been quiet for 2 minutes, so a batch of files leads to one patrol, then starts it.
- * Files uploaded while that patrol is being started are picked up by another round.
+ * uploads have been quiet for 2 minutes, so a batch of files leads to one patrol, then starts it. Uploads
+ * that arrive meanwhile (including a corrected file under the same name) lead to another round.
  */
 export async function patrolOnNewDataWorkflow(): Promise<string[]> {
-  const files: string[] = [];
+  const { workflowId, runId } = workflowInfo();
+  const names: string[] = [];
+  let received = 0;
+  let phase: "settling" | "waiting_for_running_patrol" | "starting" = "settling";
   setHandler(newDataSignal, (fileName) => {
-    if (!files.includes(fileName)) files.push(fileName);
+    names.push(fileName);
+    received++;
   });
-  const started: string[] = [];
+  setHandler(phaseQuery, () => phase);
+
+  const outcomes: string[] = [];
   let handled = 0;
-  while (files.length > handled || handled === 0) {
+  for (let round = 1; received > handled; round++) {
+    phase = "settling";
     let seen = -1;
-    while (seen !== files.length) {
-      seen = files.length;
-      await condition(() => files.length !== seen, "2 minutes");
+    while (seen !== received) {
+      seen = received;
+      await condition(() => received !== seen, "2 minutes");
     }
-    const batch = files.slice(handled);
-    handled = files.length;
-    if (batch.length === 0) break;
-    started.push(await patrolTickWorkflow(`new data: ${batch.length === 1 ? batch[0] : `${batch[0]} and ${batch.length - 1} more`}`));
+    const batch = [...new Set(names.slice(handled, received))];
+    handled = received;
+    const title = `new data: ${batch.length === 1 ? batch[0] : `${batch[0]} and ${batch.length - 1} more`}`;
+    phase = "starting";
+    try {
+      outcomes.push(await startPatrolWhenFree(title, `${workflowId}:${runId}:${round}`, () => (phase = "waiting_for_running_patrol")));
+    } catch (error) {
+      // One failed start (database or Temporal briefly down) must not drop later uploads: note it and go on.
+      outcomes.push(`failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
-  return started;
+  return outcomes;
 }

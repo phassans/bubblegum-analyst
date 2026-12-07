@@ -11,8 +11,8 @@ export async function recordRunFailureActivity(scheduleId: string, context: RunC
 }
 
 /** Automatic patrol (daily or after uploads): start one, or report that one is already running. */
-export async function startAutoPatrolActivity(trigger: string) {
-  return autoPatrol.startFromTrigger(trigger);
+export async function startAutoPatrolActivity(trigger: string, key: string) {
+  return autoPatrol.startFromTrigger(trigger, key);
 }
 
 // Goal engine (patrol and tasks): one activity per stage.

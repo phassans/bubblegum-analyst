@@ -127,6 +127,12 @@ function Stat({ icon, label, value, detail }: { icon: React.ReactNode; label: st
   );
 }
 
+const AFTER_UPLOAD: Record<NonNullable<AutoPatrolStatus["afterUpload"]>, string> = {
+  settling: "New data arrived: starting once uploads settle.",
+  waiting_for_running_patrol: "New data arrived: starting when the running patrol finishes.",
+  starting: "New data arrived: starting now.",
+};
+
 function AutoLine({ status }: { status: AutoPatrolStatus }) {
   if (!status.enabled) {
     return <p className="mt-3 text-xs text-muted-foreground">Automatic patrol is off. Run it with the button above, or ask in chat.</p>;
@@ -137,11 +143,9 @@ function AutoLine({ status }: { status: AutoPatrolStatus }) {
       <span>
         Runs by itself: <span className="text-foreground">{status.daily.replace(/^Daily/, "daily")}</span>, and 2 minutes after new data is uploaded.
       </span>
-      {status.waitingForUploads ? (
-        <span className="font-medium text-foreground">New data arrived: starting once uploads settle.</span>
-      ) : (
-        status.nextRunAt && <span>Next run {formatDateTime(status.nextRunAt)}.</span>
-      )}
+      {status.afterUpload && <span className="font-medium text-foreground">{AFTER_UPLOAD[status.afterUpload]}</span>}
+      {status.nextRunAt && <span>Next daily run {formatDateTime(status.nextRunAt)}.</span>}
+      {!status.scheduled && <span className="text-amber-700">The daily schedule is not set up yet (it is created when the worker starts).</span>}
     </p>
   );
 }

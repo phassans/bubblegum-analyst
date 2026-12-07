@@ -12,6 +12,7 @@ export interface NewGoal {
   goal: string;
   destinationId: string;
   ownerDestinationId?: string;
+  triggerKey?: string;
 }
 
 export interface GoalView extends Goal {
@@ -33,14 +34,24 @@ const workflowId = (goalId: string) => `goal-${goalId}`;
  */
 export const goalService = {
   async start(input: NewGoal): Promise<Goal> {
-    if (input.kind === "patrol") {
-      // One patrol at a time: two cycles would each pass the novelty check before the other publishes.
-      const running = await db().query.goals.findFirst({
-        where: and(eq(goals.kind, "patrol"), inArray(goals.status, ["queued", "running"])),
-      });
-      if (running) throw new PatrolAlreadyRunningError();
+    if (input.triggerKey) {
+      const existing = await db().query.goals.findFirst({ where: eq(goals.triggerKey, input.triggerKey) });
+      if (existing) return existing;
     }
-    const [row] = await db().insert(goals).values(input).returning();
+    // One patrol at a time (two cycles would each pass the novelty check before the other publishes):
+    // the partial unique index goals_one_active_patrol rejects a second queued or running patrol.
+    let row: Goal | undefined;
+    try {
+      [row] = await db().insert(goals).values(input).returning();
+    } catch (error) {
+      const constraint = uniqueViolation(error);
+      if (constraint === "goals_one_active_patrol") throw new PatrolAlreadyRunningError();
+      if (constraint === "goals_trigger_key" && input.triggerKey) {
+        const existing = await db().query.goals.findFirst({ where: eq(goals.triggerKey, input.triggerKey) });
+        if (existing) return existing;
+      }
+      throw error;
+    }
     if (!row) throw new Error("Failed to create goal");
     try {
       const client = await temporalClient();
@@ -62,8 +73,8 @@ export const goalService = {
     return { kind: "patrol", title: `Patrol (${trigger})`, goal: PATROL_GOAL, destinationId: destination.id };
   },
 
-  async startPatrol(trigger = "on request"): Promise<Goal> {
-    return this.start(await this.patrolInput(trigger));
+  async startPatrol(trigger = "on request", triggerKey?: string): Promise<Goal> {
+    return this.start({ ...(await this.patrolInput(trigger)), triggerKey });
   },
 
   async list(filter: { owner?: string; limit?: number } = {}): Promise<GoalView[]> {
@@ -156,6 +167,15 @@ export const goalService = {
 async function patrolDestination(): Promise<Destination> {
   const [teams] = await teamsDestinations();
   return teams ?? webInbox();
+}
+
+/** The constraint name of a Postgres unique violation (23505), looking through driver wrappers. */
+function uniqueViolation(error: unknown): string | undefined {
+  for (let e: unknown = error; e && typeof e === "object"; e = (e as { cause?: unknown }).cause) {
+    const { code, constraint_name: name } = e as { code?: unknown; constraint_name?: unknown };
+    if (code === "23505") return typeof name === "string" ? name : "";
+  }
+  return undefined;
 }
 
 export class PatrolAlreadyRunningError extends Error {

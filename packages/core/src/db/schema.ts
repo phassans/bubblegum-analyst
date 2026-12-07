@@ -75,24 +75,34 @@ export const schedules = pgTable("schedules", {
  * A goal for the long-running agent engine. "patrol": the standing goal (find risks and
  * inefficiencies and push what matters). "task": a one-time goal handed off from chat.
  */
-export const goals = pgTable("goals", {
-  id: id(),
-  kind: text("kind").$type<GoalKind>().notNull(),
-  title: text("title").notNull(),
-  /** What to achieve, in plain words. */
-  goal: text("goal").notNull(),
-  status: text("status").$type<GoalStatus>().notNull().default("queued"),
-  destinationId: uuid("destination_id").references(() => destinations.id).notNull(),
-  /** The conversation that asked for it (tasks). */
-  ownerDestinationId: uuid("owner_destination_id").references(() => destinations.id),
-  /** Final report (tasks) or digest (patrol), as delivered. */
-  result: text("result"),
-  error: text("error"),
-  /** Model spend so far, from AI Gateway's per-call cost. */
-  costUsd: doublePrecision("cost_usd").notNull().default(0),
-  createdAt: createdAt(),
-  finishedAt: timestamp("finished_at", { withTimezone: true }),
-});
+export const goals = pgTable(
+  "goals",
+  {
+    id: id(),
+    kind: text("kind").$type<GoalKind>().notNull(),
+    title: text("title").notNull(),
+    /** What to achieve, in plain words. */
+    goal: text("goal").notNull(),
+    status: text("status").$type<GoalStatus>().notNull().default("queued"),
+    destinationId: uuid("destination_id").references(() => destinations.id).notNull(),
+    /** The conversation that asked for it (tasks). */
+    ownerDestinationId: uuid("owner_destination_id").references(() => destinations.id),
+    /** Final report (tasks) or digest (patrol), as delivered. */
+    result: text("result"),
+    error: text("error"),
+    /** Model spend so far, from AI Gateway's per-call cost. */
+    costUsd: doublePrecision("cost_usd").notNull().default(0),
+    createdAt: createdAt(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /** Set by automatic triggers: a retried start finds the goal it already created instead of making another. */
+    triggerKey: text("trigger_key"),
+  },
+  (t) => [
+    uniqueIndex("goals_trigger_key").on(t.triggerKey),
+    // One patrol at a time, enforced by the database: concurrent triggers cannot both insert.
+    uniqueIndex("goals_one_active_patrol").on(t.kind).where(sql`kind = 'patrol' and status in ('queued', 'running')`),
+  ],
+);
 
 /** Progress log for a goal: what each role did, shown live in the web UI. */
 export const goalEvents = pgTable(

@@ -21,5 +21,9 @@ export function temporalClient(): Promise<Client> {
     });
     return new Client({ connection, namespace: TEMPORAL_NAMESPACE });
   })();
+  // A failed connect must not be cached for the life of the process: the next call tries again.
+  globalForTemporal.__temporal.catch(() => {
+    globalForTemporal.__temporal = undefined;
+  });
   return globalForTemporal.__temporal;
 }
