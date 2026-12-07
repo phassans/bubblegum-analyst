@@ -3,7 +3,8 @@ import { createAnalystAgent } from "@bubblegum/core/agent";
 import { uploadSpreadsheet } from "@bubblegum/core/catalog";
 import { env } from "@bubblegum/core/config";
 import { upsertDestination } from "@bubblegum/core/delivery";
-import { appendTurn, teamsBot, type ConversationState, type TeamsBot } from "@bubblegum/core/teams";
+import { appendTurn, historyOf, teamsBot, type ConversationState, type TeamsBot } from "@bubblegum/core/teams";
+import type { ModelMessage } from "ai";
 import type { Message, Thread } from "chat";
 
 const SPREADSHEET = /\.(xlsx|xls|csv|tsv)$/i;
@@ -30,11 +31,11 @@ function registerHandlers(bot: TeamsBot): TeamsBot {
       now: new Date(),
     });
     const result = await agent.stream({
-      messages: [...(state?.history ?? []), { role: "user", content: text }],
+      messages: [...historyOf(state), { role: "user", content: text }],
       abortSignal: thread.signal,
     });
     await thread.post(result.fullStream);
-    await saveTurn(thread, state, text, await result.text);
+    await saveTurn(thread, state, text, (await result.response).messages);
   });
   return bot;
 }
@@ -56,8 +57,8 @@ async function ingestAttachments(message: Message): Promise<string | undefined> 
   return lines.join("\n");
 }
 
-async function saveTurn(thread: Thread, state: ConversationState | null, user: string, assistant: string) {
-  await thread.setState(appendTurn(state, user, assistant), { replace: true });
+async function saveTurn(thread: Thread, state: ConversationState | null, user: string, response: ModelMessage[]) {
+  await thread.setState(appendTurn(state, user, response), { replace: true });
 }
 
 const globalForHandlers = globalThis as unknown as { __teamsHandlers?: TeamsBot };
