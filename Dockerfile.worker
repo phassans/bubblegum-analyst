@@ -2,6 +2,9 @@
 # Runs as a Vercel Daemon (see vercel.json); build context is the repo root (pnpm monorepo).
 FROM node:22-slim
 
+# The slim image has no CA bundle; the worker needs it for TLS to Temporal Cloud, Neon and Blob.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 RUN corepack enable
 

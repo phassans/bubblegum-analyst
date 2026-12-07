@@ -2,7 +2,9 @@
   "name": "bubblegum-analyst",
   "private": true,
   "packageManager": "pnpm@9.15.5",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "pnpm --filter web dev",
     "worker": "pnpm --filter worker dev",
@@ -10,6 +12,8 @@
     "test": "pnpm -r test",
     "db:up": "docker compose up -d postgres",
     "db:push": "pnpm --filter @bubblegum/core db:push",
-    "temporal": "temporal server start-dev --db-filename .temporal.db"
+    "temporal": "temporal server start-dev --db-filename .temporal.db",
+    "deploy:web": "vercel deploy --prod --yes --local-config apps/web/vercel.json",
+    "deploy:worker": "VERCEL_PROJECT_ID=prj_7YccrmB5g315iceLLRvgxV1UTzGm vercel deploy --prod --yes"
   }
 }

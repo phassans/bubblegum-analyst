@@ -148,6 +148,15 @@ Upload the files in `sample-data/out/` and try the suggested questions.
 
 ## Deploying
 
+Two Vercel projects deploy from the repo root:
+
+```sh
+pnpm deploy:web      # Next.js app (project root apps/web, uses apps/web/vercel.json)
+pnpm deploy:worker   # Temporal worker as a Vercel Daemon (root vercel.json + Dockerfile.worker)
+```
+
+The web deploy passes `--local-config apps/web/vercel.json` explicitly: the root `vercel.json` belongs to the worker project, and the CLI otherwise applies it to whichever project is deploying.
+
 - **Vercel:** project root `apps/web`. Add Neon Postgres and a private Blob store from the Marketplace; set the variables from `.env.example`.
 - **Temporal Cloud:** a namespace and API key (`TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_API_KEY`).
 - **Worker:** a second Vercel project (`bubblegum-worker`, root `.`) runs `apps/worker` as a **Vercel Daemon** (public beta) from `Dockerfile.worker`, declared in the root `vercel.json`. A separate project because daemons cannot yet live in a project whose root is a subfolder (`apps/web`).
