@@ -21,7 +21,9 @@ export function ChatPanel({ onActivity }: { onActivity?: () => void }) {
   });
   const busy = status === "submitted" || status === "streaming";
 
-  useEffect(() => bottom.current?.scrollIntoView({ behavior: "smooth" }), [messages]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const submit = (text: string) => {
     if (!text.trim() || busy) return;
