@@ -35,7 +35,7 @@ function registerHandlers(bot: TeamsBot): TeamsBot {
       abortSignal: thread.signal,
     });
     await thread.post(result.fullStream);
-    await saveTurn(thread, state, text, (await result.response).messages);
+    await saveTurn(thread, state, text, await result.responseMessages);
   });
   return bot;
 }
