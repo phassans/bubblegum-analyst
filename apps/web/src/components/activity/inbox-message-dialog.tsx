@@ -87,7 +87,7 @@ function Body({
                   Done
                 </Badge>
               ) : (
-                <Badge variant="outline" className="font-normal">Cancelled</Badge>
+                <Badge variant="outline" className="font-normal capitalize">{source.status}</Badge>
               )}
             </span>
           </div>

@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { env } from "../config";
-import { db, notifications, schedules, type Notification } from "../db";
+import { db, notifications, schedules, type Notification, type ScheduleStatus } from "../db";
 import { describeCadence } from "../schedules/cadence";
 import type { ScheduleAction } from "../schedules/types";
 import { webInbox } from "./destinations";
@@ -12,7 +12,7 @@ export interface InboxItem extends Notification {
     title: string;
     kind: ScheduleAction["type"];
     cadenceLabel: string;
-    status: "active" | "cancelled" | "completed";
+    status: ScheduleStatus;
   } | null;
 }
 

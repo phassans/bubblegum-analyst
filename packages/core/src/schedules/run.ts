@@ -42,11 +42,29 @@ export async function runSchedule(scheduleId: string, context: RunContext): Prom
     .update(schedules)
     .set({
       lastRunAt: new Date(),
+      lastError: null,
       alertState: outcome.alertState ?? schedule.alertState,
       status: schedule.cadence.type === "once" && !context.manual ? "completed" : schedule.status,
     })
     .where(eq(schedules.id, schedule.id));
   return { delivered: Boolean(outcome.message) };
+}
+
+/**
+ * Record a run that failed after every retry, so it does not look pending forever.
+ * A one-off is finished either way ("failed"); a recurring schedule stays active and will try again next time.
+ */
+export async function recordRunFailure(scheduleId: string, context: RunContext, reason: string): Promise<void> {
+  const schedule = await db().query.schedules.findFirst({ where: eq(schedules.id, scheduleId) });
+  if (!schedule || schedule.status !== "active") return;
+  await db()
+    .update(schedules)
+    .set({
+      lastRunAt: new Date(),
+      lastError: reason.slice(0, 500),
+      status: schedule.cadence.type === "once" && !context.manual ? "failed" : schedule.status,
+    })
+    .where(eq(schedules.id, schedule.id));
 }
 
 async function produce(schedule: Schedule, action: ScheduleAction, context: RunContext): Promise<RunOutcome> {

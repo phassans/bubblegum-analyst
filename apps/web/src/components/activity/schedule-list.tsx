@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CheckCircle2, ChevronRight, Inbox, Mail, Play, Repeat, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, Inbox, Mail, Play, Repeat, X } from "lucide-react";
 import { toast } from "sonner";
 import { TeamsGlyph } from "@/components/chat/send-menu";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 type Action = "run" | "cancel" | "remove";
 
-/** Active schedules first; finished one-offs below, greyed out, in a collapsible "Done" group. */
+/** Active schedules first; finished one-offs (sent or failed) below, greyed out, in a collapsible "Done" group. */
 export function ScheduleList({ schedules, onChange }: { schedules: ScheduleJson[]; onChange: () => void }) {
   if (schedules.length === 0) {
     return (
@@ -25,7 +25,7 @@ export function ScheduleList({ schedules, onChange }: { schedules: ScheduleJson[
   }
 
   const active = schedules.filter((s) => s.status === "active");
-  const done = schedules.filter((s) => s.status === "completed");
+  const done = schedules.filter((s) => s.status === "completed" || s.status === "failed");
 
   async function act(id: string, action: Action) {
     const response = await fetch(action === "run" ? `/api/schedules/${id}/trigger` : `/api/schedules/${id}`, {
@@ -70,7 +70,8 @@ export function ScheduleList({ schedules, onChange }: { schedules: ScheduleJson[
 
 function ScheduleCard({ schedule: s, onAction }: { schedule: ScheduleJson; onAction: (action: Action) => void }) {
   const kind = SCHEDULE_KINDS[s.action.type];
-  const done = s.status === "completed";
+  const done = s.status === "completed" || s.status === "failed";
+  const failed = s.status === "failed";
   const recurring = s.cadence.type === "cron";
 
   return (
@@ -91,13 +92,24 @@ function ScheduleCard({ schedule: s, onAction }: { schedule: ScheduleJson; onAct
           )}
           <p className="mt-0.5 text-xs text-muted-foreground">
             {done
-              ? `Ran ${s.lastRunAt ? `${timeAgo(s.lastRunAt)} · ${formatDateTime(s.lastRunAt)}` : ""}`
+              ? `${failed ? "Tried" : "Ran"} ${s.lastRunAt ? `${timeAgo(s.lastRunAt)} · ${formatDateTime(s.lastRunAt)}` : ""}`
               : s.nextRunAt
                 ? `Next ${formatDateTime(s.nextRunAt)}`
                 : "Not scheduled"}
           </p>
+          {s.lastError && (
+            <p className="mt-1 flex items-start gap-1 text-xs text-destructive" title={s.lastError}>
+              <AlertTriangle className="mt-px size-3 shrink-0" />
+              <span className="line-clamp-2">{failed ? "" : "Last run failed: "}{friendlyError(s.lastError)}</span>
+            </p>
+          )}
         </div>
-        {done ? (
+        {failed ? (
+          <Badge variant="destructive" className="gap-1 font-normal">
+            <AlertTriangle className="size-3" />
+            Failed
+          </Badge>
+        ) : done ? (
           <Badge variant="secondary" className="gap-1 font-normal text-emerald-700">
             <CheckCircle2 className="size-3" />
             Done
@@ -129,6 +141,12 @@ function ScheduleCard({ schedule: s, onAction }: { schedule: ScheduleJson; onAct
       </div>
     </li>
   );
+}
+
+/** Delivery errors carry provider detail; the first sentence is enough for a card (full text in the tooltip). */
+function friendlyError(error: string): string {
+  const message = error.replace(/^[A-Za-z]*Error:\s*/, "");
+  return message.split(/(?<=\.)\s|\n/)[0] ?? message;
 }
 
 function DeliveryBadge({ delivery, muted }: { delivery: ScheduleJson["delivery"]; muted: boolean }) {

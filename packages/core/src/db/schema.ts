@@ -50,6 +50,9 @@ export const destinations = pgTable(
   (t) => [uniqueIndex("destination_unique").on(t.kind, t.address)],
 );
 
+/** "failed": a one-off whose run failed after every retry. Recurring schedules stay active and record lastError. */
+export type ScheduleStatus = "active" | "cancelled" | "completed" | "failed";
+
 export const schedules = pgTable("schedules", {
   id: id(),
   destinationId: uuid("destination_id").references(() => destinations.id).notNull(),
@@ -58,7 +61,9 @@ export const schedules = pgTable("schedules", {
   title: text("title").notNull(),
   cadence: jsonb("cadence").$type<Cadence>().notNull(),
   action: jsonb("action").$type<ScheduleAction>().notNull(),
-  status: text("status").$type<"active" | "cancelled" | "completed">().notNull().default("active"),
+  status: text("status").$type<ScheduleStatus>().notNull().default("active"),
+  /** Why the last run failed after all retries (one-offs end up "failed"). Cleared by a successful run. */
+  lastError: text("last_error"),
   /** Alert state machine: only notify on ok -> firing transitions. */
   alertState: text("alert_state").$type<"ok" | "firing">().notNull().default("ok"),
   lastRunAt: timestamp("last_run_at", { withTimezone: true }),
