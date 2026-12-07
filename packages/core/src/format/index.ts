@@ -1,0 +1,1 @@
+export { toMarkdownTable } from "./markdown";

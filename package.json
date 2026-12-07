@@ -1,0 +1,15 @@
+{
+  "name": "bubblegum-analyst",
+  "private": true,
+  "packageManager": "pnpm@9.15.5",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "worker": "pnpm --filter worker dev",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:up": "docker compose up -d postgres",
+    "db:push": "pnpm --filter @bubblegum/core db:push",
+    "temporal": "temporal server start-dev --db-filename .temporal.db"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules
+.next
+.env*
+!.env.example
+.temporal.db*
+.data
+*.tsbuildinfo
+.DS_Store
+sample-data/out/*.tmp

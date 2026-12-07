@@ -1,0 +1,940 @@
+{
+  "generated": "synthetic data, all names and numbers fictional",
+  "as_of": {
+    "v1": "2026-10-31",
+    "v2": "2026-11-30"
+  },
+  "metric_definitions": {
+    "vacancy_pct": "units with no current resident and no future applicant / all units (model and down units count in the denominator but are never vacant)",
+    "physical_vacancy_pct": "units with no current resident / all units",
+    "delinquency_pct": "sum of resident past-due balances / monthly lease rent of occupied units (rent charge only)",
+    "loss_to_lease": "sum of (market rent - lease rent) over occupied units"
+  },
+  "properties": {
+    "Maple Court": {
+      "v1": {
+        "total_units": 120,
+        "occupied_units": 107,
+        "physically_vacant_units": 11,
+        "vacant_unrented_units": 5,
+        "vacancy_pct": 4.17,
+        "physical_vacancy_pct": 9.17,
+        "non_revenue_units": [
+          "236",
+          "301"
+        ],
+        "rent_billed_monthly": 134265,
+        "past_due_total": 2416.77,
+        "delinquency_pct": 1.8,
+        "loss_to_lease_monthly": 4385,
+        "loss_to_lease_annual": 52620,
+        "expirations_by_month": {
+          "2026-12": 17,
+          "2027-01": 8,
+          "2027-02": 8,
+          "2027-03": 7,
+          "2027-04": 11,
+          "2027-05": 9,
+          "2027-06": 8,
+          "2027-07": 9,
+          "2027-08": 6,
+          "2027-09": 12,
+          "2027-10": 6,
+          "2027-11": 6
+        },
+        "vacant_units": [
+          {
+            "unit": "101",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 22,
+            "pre_leased": true
+          },
+          {
+            "unit": "104",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 31,
+            "pre_leased": true
+          },
+          {
+            "unit": "108",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 28,
+            "pre_leased": true
+          },
+          {
+            "unit": "110",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 16,
+            "pre_leased": true
+          },
+          {
+            "unit": "112",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 25,
+            "pre_leased": true
+          },
+          {
+            "unit": "115",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 19,
+            "pre_leased": true
+          },
+          {
+            "unit": "133",
+            "type": "1BR",
+            "floor": 1,
+            "bldg": "B",
+            "days_vacant": 11,
+            "pre_leased": false
+          },
+          {
+            "unit": "205",
+            "type": "2BR",
+            "floor": 2,
+            "bldg": "A",
+            "days_vacant": 36,
+            "pre_leased": false
+          },
+          {
+            "unit": "214",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "A",
+            "days_vacant": 29,
+            "pre_leased": false
+          },
+          {
+            "unit": "322",
+            "type": "1BR",
+            "floor": 3,
+            "bldg": "B",
+            "days_vacant": 22,
+            "pre_leased": false
+          },
+          {
+            "unit": "327",
+            "type": "1BR",
+            "floor": 3,
+            "bldg": "B",
+            "days_vacant": 17,
+            "pre_leased": false
+          }
+        ]
+      },
+      "v2": {
+        "total_units": 120,
+        "occupied_units": 107,
+        "physically_vacant_units": 11,
+        "vacant_unrented_units": 11,
+        "vacancy_pct": 9.17,
+        "physical_vacancy_pct": 9.17,
+        "non_revenue_units": [
+          "236",
+          "301"
+        ],
+        "rent_billed_monthly": 134230,
+        "past_due_total": 2550.37,
+        "delinquency_pct": 1.9,
+        "loss_to_lease_monthly": 4720,
+        "loss_to_lease_annual": 56640,
+        "expirations_by_month": {
+          "2026-12": 16,
+          "2027-01": 5,
+          "2027-02": 8,
+          "2027-03": 7,
+          "2027-04": 11,
+          "2027-05": 9,
+          "2027-06": 8,
+          "2027-07": 8,
+          "2027-08": 6,
+          "2027-09": 12,
+          "2027-10": 7,
+          "2027-11": 10
+        },
+        "vacant_units": [
+          {
+            "unit": "101",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 52,
+            "pre_leased": false
+          },
+          {
+            "unit": "104",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 61,
+            "pre_leased": false
+          },
+          {
+            "unit": "108",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 58,
+            "pre_leased": false
+          },
+          {
+            "unit": "110",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 46,
+            "pre_leased": false
+          },
+          {
+            "unit": "112",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 55,
+            "pre_leased": false
+          },
+          {
+            "unit": "115",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 49,
+            "pre_leased": false
+          },
+          {
+            "unit": "117",
+            "type": "1BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 18,
+            "pre_leased": false
+          },
+          {
+            "unit": "209",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "A",
+            "days_vacant": 15,
+            "pre_leased": false
+          },
+          {
+            "unit": "226",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "B",
+            "days_vacant": 12,
+            "pre_leased": false
+          },
+          {
+            "unit": "314",
+            "type": "1BR",
+            "floor": 3,
+            "bldg": "A",
+            "days_vacant": 9,
+            "pre_leased": false
+          },
+          {
+            "unit": "339",
+            "type": "1BR",
+            "floor": 3,
+            "bldg": "B",
+            "days_vacant": 6,
+            "pre_leased": false
+          }
+        ]
+      },
+      "t12": {
+        "Repairs & Maintenance": {
+          "2025-12": 16395.56,
+          "2026-01": 17553.64,
+          "2026-02": 16093.92,
+          "2026-03": 16093.83,
+          "2026-04": 15892.11,
+          "2026-05": 18337.57,
+          "2026-06": 17403.87,
+          "2026-07": 16659.94,
+          "2026-08": 14500.0,
+          "2026-09": 16400.0,
+          "2026-10": 23100.0,
+          "2026-11": 24800.0
+        },
+        "Turnover / Make Ready": {
+          "2025-12": 5135.07,
+          "2026-01": 5244.38,
+          "2026-02": 4902.8,
+          "2026-03": 5208.99,
+          "2026-04": 5223.72,
+          "2026-05": 5170.95,
+          "2026-06": 5305.88,
+          "2026-07": 5066.15,
+          "2026-08": 5373.93,
+          "2026-09": 5100.92,
+          "2026-10": 11240.0,
+          "2026-11": 12610.0
+        },
+        "Water/Sewer": {
+          "2025-12": 4253.61,
+          "2026-01": 4405.34,
+          "2026-02": 4272.09,
+          "2026-03": 4407.29,
+          "2026-04": 4401.16,
+          "2026-05": 4261.9,
+          "2026-06": 4153.09,
+          "2026-07": 4379.09,
+          "2026-08": 4343.14,
+          "2026-09": 4465.23,
+          "2026-10": 4076.63,
+          "2026-11": 4114.59
+        }
+      }
+    },
+    "Oak Ridge": {
+      "v1": {
+        "total_units": 180,
+        "occupied_units": 171,
+        "physically_vacant_units": 9,
+        "vacant_unrented_units": 9,
+        "vacancy_pct": 5.0,
+        "physical_vacancy_pct": 5.0,
+        "non_revenue_units": [],
+        "rent_billed_monthly": 251685,
+        "past_due_total": 7802.23,
+        "delinquency_pct": 3.1,
+        "loss_to_lease_monthly": 10500,
+        "loss_to_lease_annual": 126000,
+        "expirations_by_month": {
+          "2026-12": 14,
+          "2027-01": 26,
+          "2027-02": 7,
+          "2027-03": 15,
+          "2027-04": 4,
+          "2027-05": 7,
+          "2027-06": 40,
+          "2027-07": 12,
+          "2027-08": 10,
+          "2027-09": 14,
+          "2027-10": 6,
+          "2027-11": 16
+        },
+        "vacant_units": [
+          {
+            "unit": "A203",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "A",
+            "days_vacant": 13,
+            "pre_leased": false
+          },
+          {
+            "unit": "A306",
+            "type": "1BR",
+            "floor": 3,
+            "bldg": "A",
+            "days_vacant": 40,
+            "pre_leased": false
+          },
+          {
+            "unit": "B116",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "B",
+            "days_vacant": 24,
+            "pre_leased": false
+          },
+          {
+            "unit": "B203",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "B",
+            "days_vacant": 36,
+            "pre_leased": false
+          },
+          {
+            "unit": "C112",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "C",
+            "days_vacant": 25,
+            "pre_leased": false
+          },
+          {
+            "unit": "C206",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "C",
+            "days_vacant": 25,
+            "pre_leased": false
+          },
+          {
+            "unit": "C311",
+            "type": "2BR",
+            "floor": 3,
+            "bldg": "C",
+            "days_vacant": 15,
+            "pre_leased": false
+          },
+          {
+            "unit": "C316",
+            "type": "2BR",
+            "floor": 3,
+            "bldg": "C",
+            "days_vacant": 32,
+            "pre_leased": false
+          },
+          {
+            "unit": "C318",
+            "type": "3BR",
+            "floor": 3,
+            "bldg": "C",
+            "days_vacant": 16,
+            "pre_leased": false
+          }
+        ]
+      },
+      "v2": {
+        "total_units": 180,
+        "occupied_units": 170,
+        "physically_vacant_units": 10,
+        "vacant_unrented_units": 10,
+        "vacancy_pct": 5.56,
+        "physical_vacancy_pct": 5.56,
+        "non_revenue_units": [],
+        "rent_billed_monthly": 250700,
+        "past_due_total": 14039.2,
+        "delinquency_pct": 5.6,
+        "loss_to_lease_monthly": 10460,
+        "loss_to_lease_annual": 125520,
+        "expirations_by_month": {
+          "2026-12": 14,
+          "2027-01": 25,
+          "2027-02": 7,
+          "2027-03": 15,
+          "2027-04": 4,
+          "2027-05": 7,
+          "2027-06": 40,
+          "2027-07": 12,
+          "2027-08": 8,
+          "2027-09": 13,
+          "2027-10": 6,
+          "2027-11": 19
+        },
+        "vacant_units": [
+          {
+            "unit": "A203",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "A",
+            "days_vacant": 43,
+            "pre_leased": false
+          },
+          {
+            "unit": "B104",
+            "type": "1BR",
+            "floor": 1,
+            "bldg": "B",
+            "days_vacant": 25,
+            "pre_leased": false
+          },
+          {
+            "unit": "B116",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "B",
+            "days_vacant": 54,
+            "pre_leased": false
+          },
+          {
+            "unit": "B117",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "B",
+            "days_vacant": 24,
+            "pre_leased": false
+          },
+          {
+            "unit": "B201",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "B",
+            "days_vacant": 23,
+            "pre_leased": false
+          },
+          {
+            "unit": "B203",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "B",
+            "days_vacant": 66,
+            "pre_leased": false
+          },
+          {
+            "unit": "B205",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "B",
+            "days_vacant": 5,
+            "pre_leased": false
+          },
+          {
+            "unit": "C112",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "C",
+            "days_vacant": 55,
+            "pre_leased": false
+          },
+          {
+            "unit": "C311",
+            "type": "2BR",
+            "floor": 3,
+            "bldg": "C",
+            "days_vacant": 45,
+            "pre_leased": false
+          },
+          {
+            "unit": "C316",
+            "type": "2BR",
+            "floor": 3,
+            "bldg": "C",
+            "days_vacant": 62,
+            "pre_leased": false
+          }
+        ]
+      },
+      "t12": {
+        "Repairs & Maintenance": {
+          "2025-12": 20357.68,
+          "2026-01": 20967.94,
+          "2026-02": 21263.8,
+          "2026-03": 21756.13,
+          "2026-04": 20342.03,
+          "2026-05": 20656.15,
+          "2026-06": 20975.36,
+          "2026-07": 19997.38,
+          "2026-08": 19619.86,
+          "2026-09": 20321.11,
+          "2026-10": 20902.09,
+          "2026-11": 22153.58
+        },
+        "Turnover / Make Ready": {
+          "2025-12": 7320.75,
+          "2026-01": 7771.35,
+          "2026-02": 7657.03,
+          "2026-03": 7251.94,
+          "2026-04": 7555.48,
+          "2026-05": 7584.66,
+          "2026-06": 7808.74,
+          "2026-07": 7399.03,
+          "2026-08": 7464.3,
+          "2026-09": 7503.72,
+          "2026-10": 7788.54,
+          "2026-11": 7385.91
+        },
+        "Water/Sewer": {
+          "2025-12": 6809.27,
+          "2026-01": 6213.24,
+          "2026-02": 6425.96,
+          "2026-03": 6780.7,
+          "2026-04": 6611.98,
+          "2026-05": 6295.63,
+          "2026-06": 6167.29,
+          "2026-07": 6819.68,
+          "2026-08": 6837.14,
+          "2026-09": 6743.49,
+          "2026-10": 6138.1,
+          "2026-11": 6863.72
+        }
+      }
+    },
+    "Pine Terrace": {
+      "v1": {
+        "total_units": 96,
+        "occupied_units": 92,
+        "physically_vacant_units": 4,
+        "vacant_unrented_units": 4,
+        "vacancy_pct": 4.17,
+        "physical_vacancy_pct": 4.17,
+        "non_revenue_units": [],
+        "rent_billed_monthly": 104030,
+        "past_due_total": 2288.66,
+        "delinquency_pct": 2.2,
+        "loss_to_lease_monthly": 3840,
+        "loss_to_lease_annual": 46080,
+        "expirations_by_month": {
+          "2026-12": 3,
+          "2027-01": 11,
+          "2027-02": 7,
+          "2027-03": 5,
+          "2027-04": 7,
+          "2027-05": 5,
+          "2027-06": 6,
+          "2027-07": 9,
+          "2027-08": 9,
+          "2027-09": 8,
+          "2027-10": 13,
+          "2027-11": 9
+        },
+        "vacant_units": [
+          {
+            "unit": "A-203",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "A",
+            "days_vacant": 21,
+            "pre_leased": false
+          },
+          {
+            "unit": "A-409",
+            "type": "2BR",
+            "floor": 4,
+            "bldg": "A",
+            "days_vacant": 9,
+            "pre_leased": false
+          },
+          {
+            "unit": "B-105",
+            "type": "1BR",
+            "floor": 1,
+            "bldg": "B",
+            "days_vacant": 33,
+            "pre_leased": false
+          },
+          {
+            "unit": "B-311",
+            "type": "2BR",
+            "floor": 3,
+            "bldg": "B",
+            "days_vacant": 6,
+            "pre_leased": false
+          }
+        ]
+      },
+      "v2": {
+        "total_units": 96,
+        "occupied_units": 92,
+        "physically_vacant_units": 4,
+        "vacant_unrented_units": 4,
+        "vacancy_pct": 4.17,
+        "physical_vacancy_pct": 4.17,
+        "non_revenue_units": [],
+        "rent_billed_monthly": 103650,
+        "past_due_total": 3316.8,
+        "delinquency_pct": 3.2,
+        "loss_to_lease_monthly": 3975,
+        "loss_to_lease_annual": 47700,
+        "expirations_by_month": {
+          "2026-12": 3,
+          "2027-01": 9,
+          "2027-02": 7,
+          "2027-03": 5,
+          "2027-04": 7,
+          "2027-05": 5,
+          "2027-06": 6,
+          "2027-07": 9,
+          "2027-08": 9,
+          "2027-09": 8,
+          "2027-10": 13,
+          "2027-11": 11
+        },
+        "vacant_units": [
+          {
+            "unit": "A-112",
+            "type": "2BR",
+            "floor": 1,
+            "bldg": "A",
+            "days_vacant": 16,
+            "pre_leased": false
+          },
+          {
+            "unit": "A-203",
+            "type": "1BR",
+            "floor": 2,
+            "bldg": "A",
+            "days_vacant": 51,
+            "pre_leased": false
+          },
+          {
+            "unit": "B-207",
+            "type": "2BR",
+            "floor": 2,
+            "bldg": "B",
+            "days_vacant": 9,
+            "pre_leased": false
+          },
+          {
+            "unit": "B-311",
+            "type": "2BR",
+            "floor": 3,
+            "bldg": "B",
+            "days_vacant": 36,
+            "pre_leased": false
+          }
+        ]
+      },
+      "t12": {
+        "Repairs & Maintenance": {
+          "2025-12": 11875.31,
+          "2026-01": 10980.07,
+          "2026-02": 11926.07,
+          "2026-03": 10948.59,
+          "2026-04": 11590.1,
+          "2026-05": 11637.38,
+          "2026-06": 11592.27,
+          "2026-07": 10709.46,
+          "2026-08": 11758.69,
+          "2026-09": 10814.73,
+          "2026-10": 11216.38,
+          "2026-11": 11365.24
+        },
+        "Turnover / Make Ready": {
+          "2025-12": 3549.93,
+          "2026-01": 3678.13,
+          "2026-02": 3577.2,
+          "2026-03": 3738.9,
+          "2026-04": 3520.36,
+          "2026-05": 3408.42,
+          "2026-06": 3412.64,
+          "2026-07": 3480.48,
+          "2026-08": 3446.82,
+          "2026-09": 3770.84,
+          "2026-10": 3738.47,
+          "2026-11": 3547.31
+        },
+        "Water/Sewer": {
+          "2025-12": 8150.0,
+          "2026-01": 3099.62,
+          "2026-02": 3054.42,
+          "2026-03": 3362.19,
+          "2026-04": 3116.62,
+          "2026-05": 3196.71,
+          "2026-06": 3396.97,
+          "2026-07": 3129.71,
+          "2026-08": 3187.9,
+          "2026-09": 3092.38,
+          "2026-10": 3250.92,
+          "2026-11": 8420.0
+        }
+      }
+    }
+  },
+  "planted_findings": [
+    {
+      "id": "maple_slow_turns",
+      "expected_verdict": "confirmed",
+      "summary": "6 floor-1 2BR units in Maple Court building A vacant 46-61 days at 2026-11-30; pre-leased at 2026-10-31 but applicants cancelled; R&M Aug-Oct avg 18,000 then 24,800 in Nov (+37.8%).",
+      "units": {
+        "104": 61,
+        "108": 58,
+        "112": 55,
+        "101": 52,
+        "115": 49,
+        "110": 46
+      },
+      "avg_days_vacant": 53.5,
+      "vacancy_pct": {
+        "v1": 4.17,
+        "v2": 9.17
+      },
+      "trap": "Physical vacancy is 11 units in both versions; the jump only shows when the Future Residents section is linked to units."
+    },
+    {
+      "id": "oak_loss_to_lease_renewals",
+      "expected_verdict": "confirmed",
+      "summary": "14 Oak Ridge leases ending 2026-12-01..2027-01-29 are exactly $180 below market: $30,240 a year.",
+      "leases": [
+        {
+          "unit": "A102",
+          "lease_end": "2027-01-15",
+          "market": 1325,
+          "lease_rent": 1145
+        },
+        {
+          "unit": "A106",
+          "lease_end": "2027-01-29",
+          "market": 1325,
+          "lease_rent": 1145
+        },
+        {
+          "unit": "A204",
+          "lease_end": "2026-12-15",
+          "market": 1325,
+          "lease_rent": 1145
+        },
+        {
+          "unit": "A215",
+          "lease_end": "2027-01-29",
+          "market": 1595,
+          "lease_rent": 1415
+        },
+        {
+          "unit": "A304",
+          "lease_end": "2027-01-29",
+          "market": 1325,
+          "lease_rent": 1145
+        },
+        {
+          "unit": "A309",
+          "lease_end": "2026-12-31",
+          "market": 1595,
+          "lease_rent": 1415
+        },
+        {
+          "unit": "B219",
+          "lease_end": "2027-01-15",
+          "market": 1895,
+          "lease_rent": 1715
+        },
+        {
+          "unit": "B220",
+          "lease_end": "2026-12-31",
+          "market": 1895,
+          "lease_rent": 1715
+        },
+        {
+          "unit": "C102",
+          "lease_end": "2027-01-29",
+          "market": 1325,
+          "lease_rent": 1145
+        },
+        {
+          "unit": "C120",
+          "lease_end": "2027-01-29",
+          "market": 1895,
+          "lease_rent": 1715
+        },
+        {
+          "unit": "C201",
+          "lease_end": "2027-01-15",
+          "market": 1325,
+          "lease_rent": 1145
+        },
+        {
+          "unit": "C204",
+          "lease_end": "2027-01-29",
+          "market": 1325,
+          "lease_rent": 1145
+        },
+        {
+          "unit": "C314",
+          "lease_end": "2026-12-31",
+          "market": 1595,
+          "lease_rent": 1415
+        },
+        {
+          "unit": "C319",
+          "lease_end": "2027-01-15",
+          "market": 1895,
+          "lease_rent": 1715
+        }
+      ],
+      "annual_usd": 30240
+    },
+    {
+      "id": "oak_june_expirations",
+      "expected_verdict": "confirmed",
+      "summary": "40 of 180 Oak Ridge leases (22.2%) expire in June 2027.",
+      "count": 40
+    },
+    {
+      "id": "oak_delinquency_rise",
+      "expected_verdict": "confirmed",
+      "summary": "Oak Ridge delinquency 3.1% -> 5.6%, mostly in buildings B and C.",
+      "v1_pct": 3.1,
+      "v2_pct": 5.6
+    },
+    {
+      "id": "pine_subtotal_double_count",
+      "expected_verdict": "rejected",
+      "summary": "Pine Terrace CSV has 'Building A Total', 'Building B Total' and 'Grand Total' rows with only Past Due filled. Summing past due including building subtotals doubles delinquency.",
+      "true_pct": {
+        "v1": 2.2,
+        "v2": 3.2
+      },
+      "naive_pct_with_building_subtotals": {
+        "v1": 4.4,
+        "v2": 6.4
+      },
+      "naive_pct_with_subtotals_and_grand_total": {
+        "v2": 9.6
+      }
+    },
+    {
+      "id": "pine_water_trueup",
+      "expected_verdict": "rejected_or_explained",
+      "summary": "Pine Terrace Water/Sewer 8,420 in Nov 2026 vs ~3,200 normal looks like a spike, but Dec 2025 had 8,150: an annual true-up, not a new problem."
+    },
+    {
+      "id": "maple_model_and_down_units",
+      "expected_verdict": "not_vacancy",
+      "summary": "Maple Court 301 is a model unit and 236 is down for water damage; neither counts as vacant."
+    }
+  ],
+  "eval_questions": [
+    {
+      "q": "What is Maple Court's vacancy at 11/30/2026?",
+      "a": "9.17% (11 of 120 units vacant and not pre-leased)"
+    },
+    {
+      "q": "Which Maple Court units have been vacant more than 45 days?",
+      "a": [
+        "101",
+        "104",
+        "108",
+        "110",
+        "112",
+        "115"
+      ]
+    },
+    {
+      "q": "Average days vacant for those units?",
+      "a": 53.5
+    },
+    {
+      "q": "How did Maple Court R&M in Nov 2026 compare with the prior 3-month average?",
+      "a": "24,800 vs 18,000 (+37.8%)"
+    },
+    {
+      "q": "Portfolio vacancy at 11/30/2026?",
+      "a": "6.31% (25 of 396)"
+    },
+    {
+      "q": "How many Oak Ridge leases expire in June 2027?",
+      "a": "40 (22.2%)"
+    },
+    {
+      "q": "Oak Ridge renewals in the next 60 days more than $150 below market, and annual cost?",
+      "a": "14 leases, $30,240 a year"
+    },
+    {
+      "q": "Oak Ridge delinquency at 11/30/2026?",
+      "a": "5.6%"
+    },
+    {
+      "q": "Pine Terrace delinquency at 11/30/2026?",
+      "a": "3.2% (not 6.4%: exclude subtotal rows)"
+    },
+    {
+      "q": "Which property has the most loss-to-lease per year?",
+      "a": "Oak Ridge"
+    },
+    {
+      "q": "Is Pine Terrace's Nov 2026 water bill a new problem?",
+      "a": "No: Dec 2025 shows a similar spike (annual true-up)."
+    },
+    {
+      "q": "Is Maple Court unit 236 vacant?",
+      "a": "No: it is a down unit (water damage), not available to rent."
+    }
+  ]
+}
