@@ -2,11 +2,14 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ArrowUp, Loader2, SquarePen, Square } from "lucide-react";
+import { formatAttachmentNote } from "@bubblegum/core/catalog/attachment-note";
+import { ArrowUp, FileSpreadsheet, Loader2, Paperclip, SquarePen, Square, X } from "lucide-react";
+import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { usePolling } from "@/hooks/use-polling";
+import { cn } from "@/lib/utils";
 import { scopeToRequest, type Scope } from "@/lib/scope";
 import type { ShareTargets } from "@/lib/share";
 import { MessageView } from "./message-view";
@@ -33,10 +36,45 @@ interface ChatPanelProps {
   request?: { text: string; n: number };
   /** Docked beside other content (the finding page): a title instead of scope and New chat, and its own starters. */
   docked?: { title: ReactNode; intro: string; suggestions: string[]; placeholder?: string };
+  /**
+   * Spreadsheets attached in the chat are uploaded like any other (they appear in the data panel), and the
+   * conversation focuses on them. Called with the new upload ids before the message is sent.
+   */
+  onAttached?: (uploadIds: string[]) => void;
 }
 
-export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, fileCount, onResetScope, onTurnFinished, initialPrompt, onInitialPromptSent, docked, request }: ChatPanelProps) {
+const SPREADSHEET = /\.(xlsx|xlsm|xls|ods|csv|tsv)$/i;
+const MAX_BYTES = 4 * 1024 * 1024;
+
+interface UploadResult {
+  uploadId?: string;
+  fileName: string;
+  summary?: string;
+  notes?: string[];
+  error?: string;
+}
+
+export function ChatPanel({
+  chatId,
+  initialMessages,
+  toolbar,
+  onNewChat,
+  scope,
+  fileCount,
+  onResetScope,
+  onTurnFinished,
+  initialPrompt,
+  onInitialPromptSent,
+  docked,
+  request,
+  onAttached,
+}: ChatPanelProps) {
   const [input, setInput] = useState("");
+  const [attached, setAttached] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const canAttach = Boolean(onAttached);
   const bottom = useRef<HTMLDivElement>(null);
   const [transport] = useState(
     () =>
@@ -56,7 +94,8 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
   });
   const busy = status === "submitted" || status === "streaming";
   const targets = usePolling<ShareTargets>("/api/share", 30_000);
-  const noFiles = scope !== "all" && scope.length === 0;
+  // With files attached, the message itself brings data, whatever the current focus.
+  const noFiles = scope !== "all" && scope.length === 0 && attached.length === 0;
 
   // Each panel is keyed by chat, so this sends the seeded prompt exactly once for its new chat.
   const seeded = useRef(false);
@@ -92,15 +131,73 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
-  function submit(text: string) {
-    if (!text.trim() || busy) return;
+  function attach(files: FileList | File[]) {
+    const list = [...files];
+    const rejected = list.filter((f) => !SPREADSHEET.test(f.name) || f.size > MAX_BYTES);
+    if (rejected.length > 0) toast.error(`${rejected.map((f) => f.name).join(", ")}: attach Excel, CSV or OpenDocument files up to 4 MB.`);
+    const ok = list.filter((f) => !rejected.includes(f));
+    setAttached((current) => [...current, ...ok.filter((f) => !current.some((c) => c.name === f.name))]);
+  }
+
+  async function submit(text: string) {
+    if ((!text.trim() && attached.length === 0) || busy || uploading) return;
+    let message = text.trim();
+    let nextScope = scope;
+    if (attached.length > 0) {
+      // Upload first, exactly as the data panel does, then send the message with one line per file.
+      setUploading(true);
+      try {
+        const form = new FormData();
+        attached.forEach((f) => form.append("files", f));
+        const response = await fetch("/api/uploads", { method: "POST", body: form });
+        const body = (await response.json()) as { results?: UploadResult[]; error?: string };
+        if (!response.ok || !body.results) throw new Error(body.error ?? "Upload failed");
+        const ids = body.results.flatMap((r) => (r.uploadId ? [r.uploadId] : []));
+        const notes = body.results.map((r) => formatAttachmentNote({ fileName: r.fileName, summary: r.summary, notes: r.notes, error: r.error }));
+        message = [...notes, message].filter(Boolean).join("\n");
+        if (ids.length > 0) {
+          // The conversation is about what was just attached; "Use all data" in the scope bar widens it.
+          nextScope = ids;
+          onAttached?.(ids);
+        }
+        setAttached([]);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : String(error));
+        return;
+      } finally {
+        setUploading(false);
+      }
+    }
     // Scope travels with each message, so changing the selection mid-conversation applies to the next question.
-    void sendMessage({ text }, { body: scopeToRequest(scope) });
+    void sendMessage({ text: message }, { body: scopeToRequest(nextScope) });
     setInput("");
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div
+      className="relative flex h-full flex-col"
+      onDragOver={(e) => {
+        if (!canAttach || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        if (!canAttach) return;
+        e.preventDefault();
+        setDragging(false);
+        attach(e.dataTransfer.files);
+      }}
+    >
+      {dragging && (
+        <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/60 bg-background/90">
+          <FileSpreadsheet className="size-8 text-primary" />
+          <p className="text-sm font-medium">Drop to attach to this conversation</p>
+          <p className="text-xs text-muted-foreground">Excel, CSV or OpenDocument. It is added to your data and the chat focuses on it.</p>
+        </div>
+      )}
       <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
         {docked ? (
           docked.title
@@ -126,7 +223,7 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
                   <button
                     key={s}
                     type="button"
-                    onClick={() => submit(s)}
+                    onClick={() => void submit(s)}
                     className="rounded-lg border bg-card px-3 py-2 text-left text-sm transition-colors hover:border-primary/40 hover:bg-primary/5"
                   >
                     {s}
@@ -137,13 +234,14 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
           ) : messages.length === 0 ? (
             <div className="space-y-8 pt-8">
               <div className="space-y-2">
-                <h1 className="text-2xl font-semibold tracking-tight">Ask your portfolio anything</h1>
+                <h1 className="text-2xl font-semibold tracking-tight">Ask your data anything</h1>
                 <p className="text-sm text-muted-foreground">
-                  Answers are computed with SQL over your rent rolls, T12s and other sheets. Open any step to see the query and its rows.
-                  Ask for a schedule and it is delivered here or in Teams.
+                  Attach any spreadsheet with the paperclip (or drop it here) and ask about it: sales, inventory, budgets, rent rolls, T12s. Answers are
+                  computed with SQL; open any step to see the query and its rows. Ask for a schedule, an alert, or a watch that patrol keeps on your data, and
+                  it is delivered here or in Teams.
                 </p>
               </div>
-              <Suggestions onPick={submit} />
+              <Suggestions onPick={(s) => void submit(s)} />
             </div>
           ) : (
             messages.map((m, i) => (
@@ -170,29 +268,94 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
         className={docked ? "shrink-0 px-4 pb-4" : "shrink-0 px-6 pb-5"}
         onSubmit={(e) => {
           e.preventDefault();
-          submit(input);
+          void submit(input);
         }}
       >
         <div className="relative mx-auto w-full max-w-3xl rounded-xl border bg-background shadow-sm focus-within:border-primary/50 focus-within:ring-3 focus-within:ring-primary/10">
+          {attached.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 px-3 pt-3">
+              {attached.map((f) => (
+                <span key={f.name} className="flex max-w-64 items-center gap-1.5 rounded-lg border bg-muted/40 py-1 pr-1 pl-2 text-xs">
+                  <FileSpreadsheet className="size-3.5 shrink-0 text-emerald-700" />
+                  <span className="truncate">{f.name}</span>
+                  <button
+                    type="button"
+                    className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                    onClick={() => setAttached((current) => current.filter((c) => c !== f))}
+                    disabled={uploading}
+                    aria-label={`Remove ${f.name}`}
+                  >
+                    <X className="size-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
           <Textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                submit(input);
+                void submit(input);
               }
             }}
-            placeholder={docked ? (docked.placeholder ?? "Ask about this finding…") : noFiles ? "Select at least one file on the left" : "Ask about your data, or “every Monday at 9am send me…”"}
-            disabled={noFiles}
-            className="max-h-48 min-h-[52px] resize-none border-0 bg-transparent py-3.5 pr-14 shadow-none focus-visible:ring-0"
+            placeholder={
+              docked
+                ? (docked.placeholder ?? "Ask about this finding…")
+                : attached.length > 0
+                  ? "Add a question, or just send to get a first look"
+                  : noFiles
+                    ? "Select at least one file on the left, or attach one"
+                    : "Ask about your data, attach a spreadsheet, or “every Monday at 9am send me…”"
+            }
+            disabled={noFiles || uploading}
+            className={cn("max-h-48 min-h-[52px] resize-none border-0 bg-transparent py-3.5 pr-14 shadow-none focus-visible:ring-0", canAttach && "pl-11")}
           />
+          {canAttach && (
+            <>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="absolute bottom-2.5 left-2 size-8 text-muted-foreground"
+                onClick={() => picker.current?.click()}
+                disabled={busy || uploading}
+                aria-label="Attach a spreadsheet"
+                title="Attach a spreadsheet"
+              >
+                <Paperclip className="size-4" />
+              </Button>
+              <input
+                ref={picker}
+                type="file"
+                multiple
+                hidden
+                accept=".xlsx,.xlsm,.xls,.ods,.csv,.tsv"
+                onChange={(e) => {
+                  if (e.target.files) attach(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </>
+          )}
+          {uploading && (
+            <p className="flex items-center gap-1.5 px-3 pb-2 text-xs text-muted-foreground">
+              <Loader2 className="size-3 animate-spin" /> Reading {attached.length === 1 ? attached[0]!.name : `${attached.length} files`}…
+            </p>
+          )}
           {busy ? (
             <Button type="button" size="icon" variant="secondary" className="absolute right-2.5 bottom-2.5 size-8" onClick={stop} aria-label="Stop">
               <Square className="size-3.5" />
             </Button>
           ) : (
-            <Button type="submit" size="icon" className="absolute right-2.5 bottom-2.5 size-8" disabled={!input.trim() || noFiles} aria-label="Send">
+            <Button
+              type="submit"
+              size="icon"
+              className="absolute right-2.5 bottom-2.5 size-8"
+              disabled={(!input.trim() && attached.length === 0) || noFiles || uploading}
+              aria-label="Send"
+            >
               <ArrowUp className="size-4" />
             </Button>
           )}
@@ -206,7 +369,13 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
 function questionBefore(messages: { role: string; parts: { type: string; text?: string }[] }[], i: number): string | undefined {
   for (let j = i - 1; j >= 0; j--) {
     const m = messages[j];
-    if (m?.role === "user") return m.parts.map((p) => p.text ?? "").join("").trim() || undefined;
+    if (m?.role === "user")
+      return (
+        m.parts
+          .map((p) => p.text ?? "")
+          .join("")
+          .trim() || undefined
+      );
   }
   return undefined;
 }

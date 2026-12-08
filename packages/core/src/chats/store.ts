@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { parseAttachmentNotes } from "../catalog/attachment-note";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { chatMessages, chats, db, type Chat } from "../db";
 
@@ -67,7 +68,9 @@ export const chatStore = {
 /** The first question, trimmed: instant and free, unlike asking a model for a title. */
 function titleFrom(messages: UIMessage[]): string {
   const first = messages.find((m) => m.role === "user");
-  const text = first?.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ").replace(/\s+/g, " ").trim() ?? "";
+  // Attachment lines are not the question: title by the question, else by the attached file names.
+  const { attachments, rest } = parseAttachmentNotes(first?.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n") ?? "");
+  const text = (rest || attachments.map((a) => a.fileName).join(", ")).replace(/\s+/g, " ").trim();
   if (!text) return "New chat";
   return text.length > TITLE_LENGTH ? `${text.slice(0, TITLE_LENGTH - 1)}…` : text;
 }

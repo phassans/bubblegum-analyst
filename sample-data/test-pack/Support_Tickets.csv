@@ -1,0 +1,225 @@
+Ticket ID,Opened,Closed,Category,Priority,Agent,Status
+T-1000,2026-09-30,,Login,Urgent,Ben,Open
+T-1001,2026-10-01,2026-10-03,Bug,Low,Chloe,Closed
+T-1002,2026-09-30,2026-10-05,Billing,Medium,Ana,Closed
+T-1003,2026-10-03,2026-10-06,Billing,Medium,Ana,Closed
+T-1004,2026-10-03,,Login,Low,Chloe,Open
+T-1005,2026-09-28,2026-10-03,Bug,High,Ana,Closed
+T-1006,2026-10-04,2026-10-09,Bug,Low,Chloe,Closed
+T-1007,2026-10-04,2026-10-05,Feature request,Urgent,Dev,Closed
+T-1008,2026-10-04,2026-10-07,Bug,Medium,Chloe,Closed
+T-1009,2026-10-04,2026-10-06,Billing,Urgent,Ana,Closed
+T-1010,2026-10-04,2026-10-08,Bug,High,Dev,Closed
+T-1011,2026-10-04,2026-10-07,Login,Urgent,Chloe,Closed
+T-1012,2026-09-28,,Billing,Urgent,Ana,Open
+T-1013,2026-10-01,2026-10-04,Login,Low,Ben,Closed
+T-1014,2026-10-02,2026-10-07,Billing,Low,Dev,Closed
+T-1015,2026-10-03,2026-10-05,Feature request,Urgent,Chloe,Closed
+T-1016,2026-09-30,2026-10-02,Bug,Urgent,Chloe,Closed
+T-1017,2026-09-29,2026-10-04,Feature request,High,Ben,Closed
+T-1018,2026-10-11,2026-10-14,Login,Low,Ana,Closed
+T-1019,2026-10-11,2026-10-15,Feature request,Medium,Dev,Closed
+T-1020,2026-10-05,,Login,Low,Chloe,Open
+T-1021,2026-10-10,2026-10-14,Login,Urgent,Ben,Closed
+T-1022,2026-10-06,2026-10-09,Feature request,Low,Ben,Closed
+T-1023,2026-10-09,2026-10-11,Login,Medium,Chloe,Closed
+T-1024,2026-10-09,2026-10-12,Billing,High,Ana,Closed
+T-1025,2026-10-07,2026-10-10,Feature request,Medium,Ana,Closed
+T-1026,2026-10-11,2026-10-12,Bug,Urgent,Dev,Closed
+T-1027,2026-10-06,2026-10-08,Bug,Medium,Dev,Closed
+T-1028,2026-10-08,2026-10-11,Bug,Medium,Chloe,Closed
+T-1029,2026-10-10,2026-10-11,Billing,Urgent,Ben,Closed
+T-1030,2026-10-05,2026-10-10,Bug,Urgent,Ana,Closed
+T-1031,2026-10-07,2026-10-12,Billing,Urgent,Ben,Closed
+T-1032,2026-10-08,2026-10-13,Billing,Medium,Ana,Closed
+T-1033,2026-10-11,2026-10-12,Login,High,Chloe,Closed
+T-1034,2026-10-08,2026-10-09,Feature request,Urgent,Chloe,Closed
+T-1035,2026-10-08,2026-10-12,Billing,Urgent,Ana,Closed
+T-1036,2026-10-11,2026-10-15,Bug,Low,Ana,Closed
+T-1037,2026-10-10,2026-10-14,Bug,Urgent,Ben,Closed
+T-1038,2026-10-08,2026-10-09,Login,High,Dev,Closed
+T-1039,2026-10-08,2026-10-13,Feature request,Medium,Dev,Closed
+T-1040,2026-10-16,2026-10-17,Bug,Urgent,Ana,Closed
+T-1041,2026-10-18,2026-10-23,Login,Urgent,Ana,Closed
+T-1042,2026-10-15,,Billing,High,Chloe,Open
+T-1043,2026-10-15,2026-10-17,Bug,Urgent,Ana,Closed
+T-1044,2026-10-18,2026-10-23,Billing,Medium,Ben,Closed
+T-1045,2026-10-13,2026-10-16,Feature request,Medium,Dev,Closed
+T-1046,2026-10-12,2026-10-16,Bug,High,Ana,Closed
+T-1047,2026-10-12,2026-10-17,Billing,High,Ana,Closed
+T-1048,2026-10-14,2026-10-19,Bug,Low,Chloe,Closed
+T-1049,2026-10-17,2026-10-18,Feature request,Medium,Dev,Closed
+T-1050,2026-10-17,2026-10-19,Bug,Medium,Dev,Closed
+T-1051,2026-10-16,2026-10-19,Bug,High,Ben,Closed
+T-1052,2026-10-17,2026-10-20,Login,High,Chloe,Closed
+T-1053,2026-10-17,2026-10-20,Bug,Urgent,Ana,Closed
+T-1054,2026-10-15,2026-10-20,Billing,Medium,Ben,Closed
+T-1055,2026-10-17,2026-10-18,Bug,Medium,Dev,Closed
+T-1056,2026-10-13,2026-10-18,Billing,Low,Dev,Closed
+T-1057,2026-10-15,2026-10-16,Login,Urgent,Ben,Closed
+T-1058,2026-10-14,2026-10-15,Billing,High,Ben,Closed
+T-1059,2026-10-16,2026-10-20,Login,Medium,Dev,Closed
+T-1060,2026-10-19,2026-10-20,Feature request,Low,Ana,Closed
+T-1061,2026-10-25,2026-10-29,Billing,Medium,Chloe,Closed
+T-1062,2026-10-25,2026-10-29,Billing,Urgent,Dev,Closed
+T-1063,2026-10-21,2026-10-26,Feature request,High,Ana,Closed
+T-1064,2026-10-25,,Login,Medium,Dev,Open
+T-1065,2026-10-25,2026-10-27,Feature request,Urgent,Ana,Closed
+T-1066,2026-10-23,2026-10-28,Login,Medium,Ben,Closed
+T-1067,2026-10-25,2026-10-30,Billing,Urgent,Ana,Closed
+T-1068,2026-10-19,2026-10-22,Feature request,Low,Ana,Closed
+T-1069,2026-10-22,2026-10-26,Bug,Urgent,Dev,Closed
+T-1070,2026-10-20,2026-10-22,Feature request,Low,Chloe,Closed
+T-1071,2026-10-23,2026-10-24,Feature request,High,Ben,Closed
+T-1072,2026-10-23,2026-10-28,Login,Urgent,Ana,Closed
+T-1073,2026-10-21,2026-10-23,Login,Medium,Ana,Closed
+T-1074,2026-10-25,2026-10-27,Login,High,Ana,Closed
+T-1075,2026-10-24,2026-10-26,Feature request,Low,Ben,Closed
+T-1076,2026-10-20,2026-10-25,Feature request,Urgent,Chloe,Closed
+T-1077,2026-10-25,2026-10-27,Feature request,High,Dev,Closed
+T-1078,2026-10-21,2026-10-23,Feature request,Medium,Ana,Closed
+T-1079,2026-10-25,2026-10-29,Billing,Urgent,Chloe,Closed
+T-1080,2026-10-20,2026-10-24,Billing,Medium,Dev,Closed
+T-1081,2026-10-22,2026-10-26,Login,Urgent,Ben,Closed
+T-1082,2026-10-20,2026-10-23,Login,Medium,Ben,Closed
+T-1083,2026-10-27,2026-10-31,Login,Low,Ben,Closed
+T-1084,2026-10-27,2026-10-28,Bug,Urgent,Chloe,Closed
+T-1085,2026-10-28,2026-10-30,Login,Urgent,Ana,Closed
+T-1086,2026-10-29,2026-11-01,Billing,High,Dev,Closed
+T-1087,2026-10-29,2026-11-03,Bug,High,Ana,Closed
+T-1088,2026-11-01,2026-11-03,Bug,Urgent,Ana,Closed
+T-1089,2026-10-30,2026-11-03,Login,Medium,Dev,Closed
+T-1090,2026-10-30,2026-11-01,Feature request,Low,Chloe,Closed
+T-1091,2026-10-31,2026-11-03,Bug,Medium,Ana,Closed
+T-1092,2026-10-27,2026-10-31,Bug,Urgent,Dev,Closed
+T-1093,2026-10-28,2026-11-02,Billing,High,Ana,Closed
+T-1094,2026-10-27,2026-11-01,Billing,Urgent,Ben,Closed
+T-1095,2026-10-30,2026-11-04,Bug,Low,Dev,Closed
+T-1096,2026-10-29,2026-11-01,Billing,Low,Dev,Closed
+T-1097,2026-10-30,,Login,High,Ben,Open
+T-1098,2026-10-28,2026-11-01,Feature request,High,Dev,Closed
+T-1099,2026-10-30,2026-10-31,Billing,Urgent,Chloe,Closed
+T-1100,2026-11-01,2026-11-04,Feature request,High,Ben,Closed
+T-1101,2026-10-30,2026-11-02,Bug,Medium,Dev,Closed
+T-1102,2026-10-31,2026-11-05,Bug,Urgent,Ana,Closed
+T-1103,2026-10-29,2026-10-30,Billing,Medium,Chloe,Closed
+T-1104,2026-11-07,2026-11-09,Login,High,Ana,Closed
+T-1105,2026-11-05,2026-11-09,Bug,Medium,Dev,Closed
+T-1106,2026-11-04,2026-11-07,Bug,High,Dev,Closed
+T-1107,2026-11-03,2026-11-06,Billing,Urgent,Dev,Closed
+T-1108,2026-11-07,2026-11-08,Login,High,Ben,Closed
+T-1109,2026-11-03,2026-11-07,Feature request,Low,Ana,Closed
+T-1110,2026-11-06,2026-11-07,Login,High,Ben,Closed
+T-1111,2026-11-04,2026-11-08,Billing,High,Ana,Closed
+T-1112,2026-11-03,2026-11-08,Login,Medium,Chloe,Closed
+T-1113,2026-11-07,2026-11-10,Login,Low,Ana,Closed
+T-1114,2026-11-05,2026-11-06,Bug,High,Dev,Closed
+T-1115,2026-11-04,2026-11-08,Bug,Medium,Ana,Closed
+T-1116,2026-11-06,2026-11-07,Feature request,Low,Chloe,Closed
+T-1117,2026-11-05,2026-11-08,Login,Urgent,Chloe,Closed
+T-1118,2026-11-02,2026-11-05,Bug,High,Chloe,Closed
+T-1119,2026-11-06,2026-11-08,Login,Low,Chloe,Closed
+T-1120,2026-11-04,2026-11-08,Bug,Medium,Ana,Closed
+T-1121,2026-11-05,2026-11-07,Bug,Urgent,Dev,Closed
+T-1122,2026-11-06,2026-11-10,Billing,Urgent,Ben,Closed
+T-1123,2026-11-05,2026-11-09,Bug,Low,Ben,Closed
+T-1124,2026-11-07,2026-11-10,Billing,Urgent,Dev,Closed
+T-1125,2026-11-02,2026-11-03,Billing,Medium,Ana,Closed
+T-1126,2026-11-06,2026-11-09,Login,High,Dev,Closed
+T-1127,2026-11-09,2026-11-13,Login,Medium,Ben,Closed
+T-1128,2026-11-13,2026-11-15,Bug,Medium,Ana,Closed
+T-1129,2026-11-14,2026-11-17,Login,Low,Dev,Closed
+T-1130,2026-11-14,2026-11-18,Feature request,Low,Ana,Closed
+T-1131,2026-11-13,2026-11-14,Bug,Medium,Chloe,Closed
+T-1132,2026-11-15,2026-11-20,Feature request,Medium,Dev,Closed
+T-1133,2026-11-11,2026-11-15,Login,Medium,Ana,Closed
+T-1134,2026-11-12,2026-11-17,Bug,Urgent,Ben,Closed
+T-1135,2026-11-11,2026-11-15,Bug,High,Ana,Closed
+T-1136,2026-11-15,2026-11-20,Billing,Urgent,Chloe,Closed
+T-1137,2026-11-15,2026-11-18,Feature request,Low,Ben,Closed
+T-1138,2026-11-15,2026-11-18,Billing,Urgent,Dev,Closed
+T-1139,2026-11-11,2026-11-12,Bug,Low,Chloe,Closed
+T-1140,2026-11-14,2026-11-16,Login,Urgent,Chloe,Closed
+T-1141,2026-11-14,2026-11-17,Login,Urgent,Dev,Closed
+T-1142,2026-11-14,2026-11-19,Login,Medium,Ben,Closed
+T-1143,2026-11-12,2026-11-14,Feature request,Medium,Chloe,Closed
+T-1144,2026-11-15,2026-11-18,Billing,High,Chloe,Closed
+T-1145,2026-11-10,2026-11-11,Billing,High,Ben,Closed
+T-1146,2026-11-21,,Login,Low,Chloe,Open
+T-1147,2026-11-20,2026-11-25,Bug,High,Ben,Closed
+T-1148,2026-11-16,2026-11-17,Login,Low,Ben,Closed
+T-1149,2026-11-16,2026-11-20,Billing,Low,Dev,Closed
+T-1150,2026-11-20,2026-11-23,Login,Low,Ben,Closed
+T-1151,2026-11-19,2026-11-23,Login,Low,Ana,Closed
+T-1152,2026-11-20,2026-11-25,Billing,Low,Ana,Closed
+T-1153,2026-11-22,2026-11-23,Login,Low,Chloe,Closed
+T-1154,2026-11-18,2026-11-22,Login,Low,Ana,Closed
+T-1155,2026-11-19,2026-11-24,Bug,Medium,Chloe,Closed
+T-1156,2026-11-16,2026-11-21,Billing,Low,Ana,Closed
+T-1157,2026-11-20,2026-11-22,Billing,Urgent,Dev,Closed
+T-1158,2026-11-19,,Login,Low,Dev,Open
+T-1159,2026-11-19,2026-11-24,Login,High,Ana,Closed
+T-1160,2026-11-19,2026-11-21,Bug,Low,Ben,Closed
+T-1161,2026-11-21,2026-11-22,Billing,Low,Chloe,Closed
+T-1162,2026-11-16,2026-11-19,Feature request,Low,Ana,Closed
+T-1163,2026-11-16,2026-11-21,Login,Urgent,Ben,Closed
+T-1164,2026-11-19,2026-11-20,Bug,Low,Ben,Closed
+T-1165,2026-11-20,2026-11-23,Login,High,Dev,Closed
+T-1166,2026-11-22,2026-11-24,Feature request,High,Ben,Closed
+T-1167,2026-11-18,2026-11-22,Bug,Low,Dev,Closed
+T-1168,2026-11-20,2026-11-22,Billing,Medium,Ben,Closed
+T-1169,2026-11-24,,Login,Medium,Dev,Open
+T-1170,2026-11-25,,Billing,Urgent,Ben,Open
+T-1171,2026-11-24,,Billing,High,Ana,Open
+T-1172,2026-11-29,2026-11-30,Billing,Urgent,Dev,Closed
+T-1173,2026-11-25,2026-11-27,Bug,Medium,Dev,Closed
+T-1174,2026-11-27,,Feature request,Medium,Dev,Open
+T-1175,2026-11-27,2026-11-29,Login,Medium,Chloe,Closed
+T-1176,2026-11-25,,Login,High,Chloe,Open
+T-1177,2026-11-23,,Bug,High,Ben,Open
+T-1178,2026-11-26,,Billing,High,Dev,Open
+T-1179,2026-11-29,,Login,Low,Ben,Open
+T-1180,2026-11-23,2026-11-25,Login,Low,Ana,Closed
+T-1181,2026-11-25,,Billing,Low,Ana,Open
+T-1182,2026-11-27,2026-11-29,Feature request,Medium,Dev,Closed
+T-1183,2026-11-24,2026-11-27,Bug,Medium,Ben,Closed
+T-1184,2026-11-25,2026-11-30,Feature request,High,Ana,Closed
+T-1185,2026-11-25,,Bug,Urgent,Dev,Open
+T-1186,2026-11-28,2026-11-30,Feature request,Medium,Dev,Closed
+T-1187,2026-11-26,,Bug,Urgent,Ben,Open
+T-1188,2026-11-24,2026-11-26,Billing,High,Dev,Closed
+T-1189,2026-11-23,,Login,Medium,Ana,Open
+T-1190,2026-12-05,,Billing,Urgent,Dev,Open
+T-1191,2026-12-01,,Billing,High,Chloe,Open
+T-1192,2026-12-01,,Billing,Medium,Dev,Open
+T-1193,2026-12-01,2026-12-03,Billing,Medium,Chloe,Closed
+T-1194,2026-12-01,,Billing,High,Ben,Open
+T-1195,2026-11-30,,Billing,High,Ben,Open
+T-1196,2026-12-05,,Billing,Urgent,Dev,Open
+T-1197,2026-12-06,,Billing,High,Ben,Open
+T-1198,2026-12-02,2026-12-03,Billing,Urgent,Dev,Closed
+T-1199,2026-12-05,,Billing,Low,Dev,Open
+T-1200,2026-12-01,2026-12-04,Billing,Urgent,Chloe,Closed
+T-1201,2026-12-02,2026-12-06,Billing,Medium,Ana,Closed
+T-1202,2026-12-03,2026-12-05,Billing,Low,Ben,Closed
+T-1203,2026-12-05,,Billing,High,Chloe,Open
+T-1204,2026-12-01,2026-12-06,Billing,Medium,Chloe,Closed
+T-1205,2026-12-02,2026-12-04,Billing,High,Chloe,Closed
+T-1206,2026-12-03,2026-12-06,Billing,Medium,Chloe,Closed
+T-1207,2026-12-04,2026-12-09,Billing,High,Ben,Closed
+T-1208,2026-12-05,2026-12-07,Billing,Low,Chloe,Closed
+T-1209,2026-12-03,,Feature request,High,Ana,Open
+T-1210,2026-12-03,,Feature request,Low,Chloe,Open
+T-1211,2026-12-03,2026-12-07,Billing,High,Dev,Closed
+T-1212,2026-11-30,2026-12-02,Billing,Urgent,Ben,Closed
+T-1213,2026-12-01,,Billing,Medium,Dev,Open
+T-1214,2026-12-03,2026-12-05,Bug,Urgent,Dev,Closed
+T-1215,2026-11-30,,Feature request,Medium,Ana,Open
+T-1216,2026-12-04,2026-12-08,Billing,Low,Dev,Closed
+T-1217,2026-12-04,2026-12-05,Billing,Low,Ben,Closed
+T-1218,2026-11-30,,Billing,High,Chloe,Open
+T-1219,2026-12-05,2026-12-06,Feature request,High,Ana,Closed
+T-1220,2026-11-30,,Bug,Medium,Ana,Open
+T-1221,2026-11-30,2026-12-03,Feature request,High,Dev,Closed
+T-1222,2026-12-06,2026-12-07,Login,Urgent,Dev,Closed
+T-1223,2026-12-02,2026-12-05,Billing,Medium,Chloe,Closed

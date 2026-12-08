@@ -6,6 +6,9 @@ import type { CellValue, ColumnSpec, IngestResult, SourceFile } from "../ingest/
 import { catalog } from "./catalog";
 
 export interface UploadOutcome {
+  /** The stored upload: chat attachments focus the conversation on it. */
+  uploadId: string;
+  format: IngestResult["format"];
   fileName: string;
   summary: string;
   notes: string[];
@@ -24,8 +27,7 @@ export interface TablePreview {
   replacesExisting: boolean;
 }
 
-export interface UploadPreview extends Omit<UploadOutcome, "tables"> {
-  format: IngestResult["format"];
+export interface UploadPreview extends Omit<UploadOutcome, "tables" | "uploadId"> {
   tables: TablePreview[];
 }
 
@@ -55,11 +57,13 @@ export async function previewSpreadsheet(file: SourceFile): Promise<UploadPrevie
 /** Clean a spreadsheet, store its tables, and report what we understood (shared by web and Teams uploads). */
 export async function uploadSpreadsheet(file: SourceFile): Promise<UploadOutcome> {
   const result = ingestFile(file);
-  await catalog.save(file, result);
+  const upload = await catalog.save(file, result);
   // New data is patrol's cue: it runs once this batch of uploads settles (never fails the upload).
   await autoPatrol.newData(result.fileName);
   return {
     ...checks(result),
+    uploadId: upload.id,
+    format: result.format,
     fileName: result.fileName,
     summary: result.summary,
     notes: result.notes,

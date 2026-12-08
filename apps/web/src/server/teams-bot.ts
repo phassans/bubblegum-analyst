@@ -4,6 +4,7 @@ import { uploadSpreadsheet } from "@bubblegum/core/catalog";
 import { env } from "@bubblegum/core/config";
 import { upsertDestination } from "@bubblegum/core/delivery";
 import { FINDING_ASK_ACTION, FINDING_FEEDBACK_ACTION, findingBrief, findingDetail, findingUrl, goalService, parseFeedbackValue, patrolCardForGoal } from "@bubblegum/core/goals";
+import { formatAttachmentNote } from "@bubblegum/core/catalog/attachment-note";
 import { isWatchFinding } from "@bubblegum/core/goals/brief";
 import { appendTurn, historyOf, teamsBot, type ConversationState, type TeamsBot } from "@bubblegum/core/teams";
 import type { ModelMessage } from "ai";
@@ -103,11 +104,10 @@ async function ingestAttachments(message: Message): Promise<string | undefined> 
       try {
         const bytes = new Uint8Array(await file.fetchData!());
         const outcome = await uploadSpreadsheet({ fileName: file.name!, bytes });
-        // Near-miss notes ("looks like a rent roll, but…") matter in Teams too: patrol won't scan that file.
-        const warnings = outcome.notes.filter((note) => note.includes("looks like"));
-        return `[Uploaded ${outcome.fileName}: ${outcome.summary}${warnings.length ? `. Note: ${warnings.join(" ")}` : ""}]`;
+        // Same line as a web chat attachment; near-miss notes ("looks like a rent roll, but…") included.
+        return formatAttachmentNote(outcome);
       } catch (error) {
-        return `[Could not read ${file.name}: ${error instanceof Error ? error.message : String(error)}]`;
+        return formatAttachmentNote({ fileName: file.name!, error: error instanceof Error ? error.message : String(error) });
       }
     }),
   );

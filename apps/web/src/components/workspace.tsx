@@ -86,6 +86,11 @@ export function Workspace() {
             scope={scope}
             fileCount={uploads.data?.length ?? 0}
             onResetScope={() => setScope("all")}
+            onAttached={(ids) => {
+              // Attached in chat: listed in the data panel like any upload, and the chat focuses on it.
+              setScope(ids);
+              void uploads.refresh();
+            }}
             initialPrompt={seed?.chatId === session.id ? seed.prompt : undefined}
             onInitialPromptSent={clearSeed}
             onTurnFinished={() => {

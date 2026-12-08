@@ -130,3 +130,17 @@ describe("review fixes", () => {
     expect(uncoveredWatches(hits, [], [checkedA], 0, now).map((w) => w.signal!.split("|")[0])).toEqual(["watch_b", "watch_c", "watch_d"]);
   });
 });
+
+describe("attachment lines", () => {
+  it("round-trip between the chat message and the file card", async () => {
+    const { formatAttachmentNote, parseAttachmentNotes } = await import("../src/catalog/attachment-note");
+    const ok = formatAttachmentNote({ fileName: "Q4 Sales.xlsx", summary: "240 rows × 7 columns as table q4_sales [draft]", notes: ["Skipped 2 title rows."] });
+    const bad = formatAttachmentNote({ fileName: "notes.txt", error: "notes.txt: .txt files are not supported." });
+    const { attachments, rest } = parseAttachmentNotes(`${ok}\n${bad}\nWhat's total revenue?`);
+    expect(attachments).toEqual([
+      { fileName: "Q4 Sales.xlsx", summary: "240 rows × 7 columns as table q4_sales (draft)" },
+      { fileName: "notes.txt", error: "notes.txt: .txt files are not supported." },
+    ]);
+    expect(rest).toBe("What's total revenue?");
+  });
+});
