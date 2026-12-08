@@ -85,7 +85,7 @@ export async function previewWatch(raw: WatchInput): Promise<WatchPreview> {
   }
   if (points.length === 0) throw new Error("The SQL returned no rows, so there is nothing to watch. Check its filters.");
   // Periods are compared as text to find the latest, so they must sort in time order.
-  const unsortable = points.find((p) => p.period !== "current" && !/^\d{4}(-\d{2}){0,2}([ T].*)?$/.test(p.period));
+  const unsortable = points.find((p) => p.period !== "current" && !/^\d{4}(-\d{2}){0,2}([ T]\d{2}:\d{2}.*)?$/.test(p.period));
   if (unsortable) {
     throw new Error(
       `period "${unsortable.period}" does not sort in time order. Return a date (e.g. date_trunc('week', date)) or 'YYYY-MM', or 'current' when the data has no dates.`,

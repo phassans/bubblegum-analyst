@@ -71,7 +71,14 @@ export async function goalWorkflow(goalId: string, kind: GoalKind): Promise<void
       }
     }
     const workItems = await agentSteps.planStep(goalId, signals);
-    const investigations = await Promise.all(workItems.map((item) => agentSteps.investigateStep(goalId, item)));
+    // One failed investigator must not lose the others' work: it is recorded as unfinished and the run goes on.
+    // If every one failed (e.g. the model provider is down), the run fails, rather than reporting "nothing found".
+    const settled = await Promise.allSettled(workItems.map((item) => agentSteps.investigateStep(goalId, item)));
+    const failed = settled.flatMap((r) => (r.status === "rejected" ? [r.reason as unknown] : []));
+    if (workItems.length > 0 && failed.length === workItems.length) throw failed[0];
+    const investigations = await Promise.all(
+      settled.map((r, i) => (r.status === "fulfilled" ? r.value : goalSteps.investigationFailedStep(goalId, workItems[i]!, failureReason(r.reason)))),
+    );
     if (kind === "patrol") await agentSteps.critiqueAndPublishStep(goalId, investigations);
     else await agentSteps.writeAndPublishStep(goalId, investigations);
     await goalSteps.completeGoal(goalId);
@@ -84,6 +91,10 @@ export async function goalWorkflow(goalId: string, kind: GoalKind): Promise<void
     }
     throw error;
   }
+}
+
+function failureReason(error: unknown): string {
+  return error instanceof ActivityFailure ? (error.cause?.message ?? error.message) : String(error);
 }
 
 /** Uploads signal this (see autoPatrol.newData in core); the name must match NEW_DATA_SIGNAL. */

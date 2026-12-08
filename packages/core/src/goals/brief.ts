@@ -11,10 +11,20 @@ export const FindingBriefSchema = z.object({
     .describe(
       "One sentence, at most 25 words, said the way you would tell a colleague: everyday words ('apartments', 'tenants', 'past-due rent'), rounded time ('about two months'), no unit numbers, date ranges or abbreviations like 2BR, T12, R&M. E.g. 'Six apartments at Maple Court have been empty for about two months because tenants who signed never moved in.'",
     ),
-  matters: z.string().describe("One plain sentence with the money, rounded: monthly and yearly where it recurs, e.g. 'That is about $8,700 a month in lost rent, roughly $104k a year.'"),
-  action: z.string().describe("One plain sentence, imperative: the single most useful next step and who should take it, e.g. 'Ask the Maple Court manager why those tenants didn't move in, and get the apartments back on the market.'"),
+  matters: z
+    .string()
+    .describe(
+      "One plain sentence with the money, rounded: monthly and yearly where it recurs, e.g. 'That is about $8,700 a month in lost rent, roughly $104k a year.'",
+    ),
+  action: z
+    .string()
+    .describe(
+      "One plain sentence, imperative: the single most useful next step and who should take it, e.g. 'Ask the Maple Court manager why those tenants didn't move in, and get the apartments back on the market.'",
+    ),
   // No max in the schema (providers do not all enforce it, and a 6th bullet must not fail a run): sliced in code.
-  evidence: z.array(z.string()).describe("2-5 short bullets for whoever checks the work: the exact figures (unit ids, dates, rents, rates), and one on what the data cannot show"),
+  evidence: z
+    .array(z.string())
+    .describe("2-5 short bullets for whoever checks the work: the exact figures (unit ids, dates, rents, rates), and one on what the data cannot show"),
 });
 export type FindingBrief = z.infer<typeof FindingBriefSchema>;
 
@@ -61,4 +71,6 @@ export function parseFindingBody(body: string): FindingBrief | null {
 }
 
 /** A finding from a watch the user set up in chat (its rule name starts with watch_; see rules/engine.ts). */
-export const isWatchFinding = (finding: { signalKeys: readonly string[] }) => finding.signalKeys.some((key) => key.startsWith("watch_"));
+/** Same rule as the critic's allWatch: every signal behind the finding is from a watch the user set up. */
+export const isWatchFinding = (finding: { signalKeys: readonly string[] }) =>
+  finding.signalKeys.length > 0 && finding.signalKeys.every((key) => key.startsWith("watch_"));

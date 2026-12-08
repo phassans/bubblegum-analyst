@@ -80,8 +80,27 @@ describe("the planner never drops a watch hit", () => {
     expect(uncoveredWatches(hits, covered, [dismissed], 1, now)).toEqual([]);
     const reported = finding({ signalKeys: [signalKey(hits[1]!)], publishedAt: new Date("2026-12-01T00:00:00Z") });
     expect(uncoveredWatches(hits, covered, [reported], 1, now)).toEqual([]);
-    const resolved = finding({ signalKeys: [signalKey(hits[1]!)], publishedAt: new Date("2026-12-01T00:00:00Z"), status: "resolved" });
-    expect(uncoveredWatches(hits, covered, [resolved], 1, now)).toHaveLength(1);
+    // Like the critic: resolved by the user but still firing is not news; seen clear by patrol and back again is.
+    const userResolved = finding({ signalKeys: [signalKey(hits[1]!)], publishedAt: new Date("2026-12-01T00:00:00Z"), status: "resolved", resolvedBy: "user" });
+    expect(uncoveredWatches(hits, covered, [userResolved], 1, now)).toEqual([]);
+    const patrolResolved = finding({
+      signalKeys: [signalKey(hits[1]!)],
+      publishedAt: new Date("2026-12-01T00:00:00Z"),
+      status: "resolved",
+      resolvedBy: "patrol",
+    });
+    expect(uncoveredWatches(hits, covered, [patrolResolved], 1, now)).toHaveLength(1);
+  });
+
+  it("take turns by when each watch was last planned, not only by findings", () => {
+    const many = ["watch_a", "watch_b", "watch_c", "watch_d"].map((rule) => signal(rule, "x"));
+    // a, b and c were planned recently (their hits were rejected, so no findings); d never was: d goes first.
+    const lastPlanned = new Map([
+      ["watch_a", now.getTime() - 3_600_000],
+      ["watch_b", now.getTime() - 7_200_000],
+      ["watch_c", now.getTime() - 10_800_000],
+    ]);
+    expect(uncoveredWatches(many, [], [], 0, now, lastPlanned)[0]!.signals![0]!.startsWith("watch_d|")).toBe(true);
   });
 });
 
@@ -99,6 +118,9 @@ describe("watch findings skip the dollar threshold", () => {
     expect(isWatchSignal(key)).toBe(true);
     expect(isWatchFinding({ signalKeys: [key] })).toBe(true);
     expect(isWatchFinding({ signalKeys: ["vacancy_increase|maple court|vacancy"] })).toBe(false);
+    // Same rule as the critic: a finding mixing a watch hit with a built-in signal is held to the dollar threshold.
+    expect(isWatchFinding({ signalKeys: [key, "vacancy_increase|maple court|vacancy"] })).toBe(false);
+    expect(isWatchFinding({ signalKeys: [] })).toBe(false);
   });
 });
 

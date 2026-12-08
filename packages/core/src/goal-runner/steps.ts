@@ -1,8 +1,8 @@
 import { NoOutputGeneratedError } from "ai";
-import { and, eq, ne } from "drizzle-orm";
-import { db, goals } from "../db";
+import { and, eq, gt, ne } from "drizzle-orm";
+import { db, goalEvents, goals } from "../db";
 import { goalService } from "../goals";
-import { signalKey, type GoalKind, type Investigation, type Signal, type WorkItem } from "../goals/types";
+import { signalKey, type GoalEventDetail, type GoalKind, type Investigation, type Signal, type WorkItem } from "../goals/types";
 import { critique } from "./critic";
 import { investigate } from "./investigator";
 import { plan } from "./planner";
@@ -35,13 +35,39 @@ export async function scanStep(goalId: string): Promise<Signal[]> {
 
 export async function planStep(goalId: string, signals: Signal[]): Promise<WorkItem[]> {
   const goal = await loadGoal(goalId);
-  return plan(goal, { signals, memory: goal.kind === "patrol" ? await goalService.recentFindings() : [] });
+  if (goal.kind !== "patrol") return plan(goal, { signals, memory: [] });
+  const [memory, lastPlanned] = await Promise.all([earlierFindings(goalId), watchesLastPlanned(goalId)]);
+  return plan(goal, { signals, memory, lastPlanned });
+}
+
+/** Recent findings from other runs: a retried step must not mistake this run's own findings for old news. */
+async function earlierFindings(goalId: string) {
+  return (await goalService.recentFindings()).filter((f) => f.goalId !== goalId);
+}
+
+/** When each watch was last given to an investigator (from planner events), so firing watches take turns. */
+async function watchesLastPlanned(goalId: string): Promise<Map<string, number>> {
+  const since = new Date(Date.now() - 30 * 86_400_000);
+  const rows = await db()
+    .select()
+    .from(goalEvents)
+    .where(and(gt(goalEvents.createdAt, since), ne(goalEvents.goalId, goalId)));
+  const last = new Map<string, number>();
+  for (const row of rows) {
+    const detail = row.detail as GoalEventDetail;
+    if (detail.role !== "planner") continue;
+    for (const key of detail.workItems.flatMap((w) => w.signals ?? [])) {
+      const rule = key.split("|")[0]!;
+      last.set(rule, Math.max(last.get(rule) ?? 0, row.createdAt.getTime()));
+    }
+  }
+  return last;
 }
 
 /** A budget overrun or a loop that ends without an answer becomes "inconclusive", not a failed cycle. */
-export async function investigateStep(goalId: string, item: WorkItem): Promise<Investigation> {
-  const goal = await loadGoal(goalId);
-  const skipped = (headline: string): Investigation => ({
+/** A hypothesis that was not investigated to a conclusion (cancelled, over budget, out of steps, or failed). */
+function skippedInvestigation(item: WorkItem, headline: string): Investigation {
+  return {
     workItemId: item.id,
     outcome: "inconclusive",
     headline,
@@ -53,7 +79,22 @@ export async function investigateStep(goalId: string, item: WorkItem): Promise<I
     confidence: "low",
     sql: [],
     ...(item.signal ? { signal: item.signal, signals: item.signals ?? [item.signal] } : {}),
-  });
+  };
+}
+
+/**
+ * An investigator failed even after retries (e.g. the model provider errored): record it as unfinished so the
+ * run goes on with the other hypotheses instead of losing their work. The critic never approves it.
+ */
+export async function investigationFailedStep(goalId: string, item: WorkItem, reason: string): Promise<Investigation> {
+  const result = skippedInvestigation(item, `Could not finish: ${reason.slice(0, 200)}`);
+  await recordEvent(goalId, { role: "investigator", workItemId: item.id, status: "done", investigation: result });
+  return result;
+}
+
+export async function investigateStep(goalId: string, item: WorkItem): Promise<Investigation> {
+  const goal = await loadGoal(goalId);
+  const skipped = (headline: string) => skippedInvestigation(item, headline);
   if (goal.status === "cancelled") return skipped("Cancelled.");
   if (await overBudget(goal)) {
     const result = skipped("Skipped: the spend cap for this run was reached.");
@@ -65,7 +106,11 @@ export async function investigateStep(goalId: string, item: WorkItem): Promise<I
   } catch (error) {
     if (!NoOutputGeneratedError.isInstance(error)) throw error;
     const result = skipped(
-      (await isCancelled(goalId)) ? "Cancelled." : (await overBudget(goal)) ? "Stopped: the spend cap for this run was reached." : "Ran out of steps before reaching a conclusion.",
+      (await isCancelled(goalId))
+        ? "Cancelled."
+        : (await overBudget(goal))
+          ? "Stopped: the spend cap for this run was reached."
+          : "Ran out of steps before reaching a conclusion.",
     );
     await recordEvent(goalId, { role: "investigator", workItemId: item.id, status: "done", investigation: result });
     return result;
@@ -75,7 +120,7 @@ export async function investigateStep(goalId: string, item: WorkItem): Promise<I
 export async function critiqueAndPublishStep(goalId: string, investigations: Investigation[]): Promise<number> {
   const goal = await loadGoal(goalId);
   if (goal.status === "cancelled") return 0;
-  const reviewed = await critique(goal, investigations, await goalService.recentFindings());
+  const reviewed = await critique(goal, investigations, await earlierFindings(goalId));
   await publishFindings(goal);
   return reviewed.filter((f) => f.verdict === "approved").length;
 }

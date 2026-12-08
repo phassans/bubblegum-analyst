@@ -22,6 +22,7 @@ export {
   critiqueAndPublishStep,
   failGoal,
   investigateStep,
+  investigationFailedStep,
   noSignalsStep,
   planStep,
   scanStep,

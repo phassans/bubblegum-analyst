@@ -28,12 +28,12 @@ const PlanSchema = z.object({
  * signals (vacancy up plus an R&M spike at one property suggests slow unit turns) and skipping
  * what users already heard or dismissed. For a task it splits the goal into parallel sub-questions.
  */
-export async function plan(goal: Goal, input: { signals?: Signal[]; memory?: Finding[] }): Promise<WorkItem[]> {
+export async function plan(goal: Goal, input: { signals?: Signal[]; memory?: Finding[]; lastPlanned?: Map<string, number> }): Promise<WorkItem[]> {
   const all = input.signals ?? [];
   // Watch hits are planned in code (one work item per watch, below), so they can never crowd the
   // multifamily signals out of the planner's 4 slots, nor be merged with them.
   const signals = goal.kind === "patrol" ? all.filter((s) => !isWatchSignal(signalKey(s))) : all;
-  const watchItems = (offset: number) => (goal.kind === "patrol" ? uncoveredWatches(all, [], input.memory ?? [], offset) : []);
+  const watchItems = (offset: number) => (goal.kind === "patrol" ? uncoveredWatches(all, [], input.memory ?? [], offset, new Date(), input.lastPlanned) : []);
   if (goal.kind === "patrol" && signals.length === 0) {
     const workItems = watchItems(0);
     const summary =
@@ -97,7 +97,14 @@ const RECENT_DAYS = 30;
  * snoozed, and ones already reported in the last 30 days and still open (the critic would hold them anyway).
  * Exported for tests.
  */
-export function uncoveredWatches(signals: Signal[], planned: WorkItem[], memory: Finding[], offset: number, now = new Date()): WorkItem[] {
+export function uncoveredWatches(
+  signals: Signal[],
+  planned: WorkItem[],
+  memory: Finding[],
+  offset: number,
+  now = new Date(),
+  lastPlanned: Map<string, number> = new Map(),
+): WorkItem[] {
   const covered = new Set(planned.flatMap((w) => w.signals ?? []));
   const handled = new Set(
     memory
@@ -105,7 +112,8 @@ export function uncoveredWatches(signals: Signal[], planned: WorkItem[], memory:
         (f) =>
           f.feedback === "not_useful" ||
           (f.feedback === "snoozed" && f.snoozedUntil && f.snoozedUntil > now) ||
-          (f.publishedAt && f.status !== "resolved" && now.getTime() - f.publishedAt.getTime() < RECENT_DAYS * 86_400_000),
+          // Like the critic: a hit the user resolved that still fires is not news (data lags); one patrol saw clear is.
+          (f.publishedAt && (f.status !== "resolved" || f.resolvedBy !== "patrol") && now.getTime() - f.publishedAt.getTime() < RECENT_DAYS * 86_400_000),
       )
       .flatMap((f) => f.signalKeys),
   );
@@ -115,9 +123,11 @@ export function uncoveredWatches(signals: Signal[], planned: WorkItem[], memory:
     if (!isWatchSignal(key) || covered.has(key) || handled.has(key)) continue;
     byRule.set(s.rule, [...(byRule.get(s.rule) ?? []), s]);
   }
-  // Least recently checked first, so with more than MAX_WATCH_ITEMS firing they take turns across runs.
+  // Least recently checked first, so with more than MAX_WATCH_ITEMS firing they take turns across runs. "Checked"
+  // counts every time a watch was planned, not only when it produced a finding: one whose hits keep being rejected
+  // would otherwise stay "never checked" and crowd the others out.
   const lastChecked = (rule: string) =>
-    Math.max(0, ...memory.filter((f) => f.signalKeys.some((k) => k.startsWith(`${rule}|`))).map((f) => f.createdAt.getTime()));
+    Math.max(lastPlanned.get(rule) ?? 0, ...memory.filter((f) => f.signalKeys.some((k) => k.startsWith(`${rule}|`))).map((f) => f.createdAt.getTime()));
   const queue = [...byRule.entries()].sort(([a], [b]) => lastChecked(a) - lastChecked(b)).map(([, hits]) => hits);
   return queue.slice(0, MAX_WATCH_ITEMS).map((hits, i) => {
     const keys = hits.map(signalKey);

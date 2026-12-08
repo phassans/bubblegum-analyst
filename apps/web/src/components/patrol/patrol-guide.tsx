@@ -68,7 +68,7 @@ export function WhatIsPatrolDialog({ open, onOpenChange, onTour, goals, findings
         </div>
 
         <section className="space-y-2.5">
-          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Last 30 days on your data</h3>
+          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{funnel.runs > 0 ? `Your last ${funnel.runs} run${funnel.runs === 1 ? "" : "s"}` : "Your runs"}</h3>
           {funnel.runs === 0 ? (
             <p className="text-[13px] text-muted-foreground">No runs yet. Upload a file or press Run patrol now, and this fills in.</p>
           ) : (

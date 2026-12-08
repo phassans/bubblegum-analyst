@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne, or } from "drizzle-orm";
 import { db, findings, goals, type Finding, type Goal } from "../db";
 import { deliver, getDestination } from "../delivery";
 import { findingTitle, impactText, patrolCard, patrolSummary, patrolTitle, pushSelection, rankFindings } from "../goals/card";
@@ -9,6 +9,8 @@ import { isCancelled, recordEvent } from "./shared";
 
 /** At most this many findings per push (and as many watch hits); the rest wait for the next digest. */
 export const MAX_FINDINGS_PER_PUSH = 3;
+/** Approved findings held back by the push limit are sent by a later run within this many days. */
+const HELD_DAYS = 7;
 
 /**
  * The publisher is plain code: the critic decides what is true and worth saying; the publisher
@@ -20,19 +22,43 @@ export async function publishFindings(goal: Goal, nothingNew = "No new material 
   await claimUnannounced(goal.id);
   const resolved = await db().select().from(findings).where(eq(findings.resolvedInGoalId, goal.id));
   // From the table, not the critic's return value: after a retry this is the one current row per problem.
-  const approved = await db().select().from(findings).where(and(eq(findings.goalId, goal.id), eq(findings.verdict, "approved")));
+  // Plus findings earlier runs approved but held back (over the per-push limit): "held for the next digest" means
+  // this one. Only recent, still open and not dismissed; deduped against this run's by fingerprint below.
+  const heldSince = new Date(Date.now() - HELD_DAYS * 86_400_000);
+  const approved = await db()
+    .select()
+    .from(findings)
+    .where(
+      and(
+        eq(findings.verdict, "approved"),
+        or(
+          eq(findings.goalId, goal.id),
+          and(isNull(findings.publishedAt), gt(findings.createdAt, heldSince), ne(findings.status, "resolved"), isNull(findings.feedback)),
+        ),
+      ),
+    );
   const { kept: ranked, duplicates } = dedupeWithinRun(rankFindings(approved));
   if (duplicates.length > 0) {
     await db()
       .update(findings)
       .set({ verdict: "suppressed", verdictReason: "Same problem as a higher-ranked finding in this run." })
-      .where(inArray(findings.id, duplicates.map((f) => f.id)));
+      .where(
+        inArray(
+          findings.id,
+          duplicates.map((f) => f.id),
+        ),
+      );
   }
   const sending = pushSelection(ranked, MAX_FINDINGS_PER_PUSH);
   const held = ranked.length - sending.length;
   if (sending.length === 0 && resolved.length === 0) {
     await finish(goal, nothingNew);
-    await recordEvent(goal.id, { role: "publisher", summary: nothingNew === "No new material findings this cycle." ? "Nothing new and material to push." : nothingNew, delivered: 0, held: 0 });
+    await recordEvent(goal.id, {
+      role: "publisher",
+      summary: nothingNew === "No new material findings this cycle." ? "Nothing new and material to push." : nothingNew,
+      delivered: 0,
+      held: 0,
+    });
     return;
   }
 
@@ -55,10 +81,21 @@ export async function publishFindings(goal: Goal, nothingNew = "No new material 
     goalId: goal.id,
     idempotencyKey: `${goal.id}:publish`,
   });
-  if (sending.length > 0) await db().update(findings).set({ publishedAt: new Date() }).where(inArray(findings.id, sending.map((f) => f.id)));
+  if (sending.length > 0)
+    await db()
+      .update(findings)
+      .set({ publishedAt: new Date() })
+      .where(
+        inArray(
+          findings.id,
+          sending.map((f) => f.id),
+        ),
+      );
   await finish(goal, body);
   const where = destination.kind === "web" ? "the web inbox" : destination.kind === "teams" ? "Teams" : destination.address;
-  const what = [sending.length > 0 ? `${sending.length} finding(s)` : "", resolved.length > 0 ? `${resolved.length} resolved` : ""].filter(Boolean).join(" and ");
+  const what = [sending.length > 0 ? `${sending.length} finding(s)` : "", resolved.length > 0 ? `${resolved.length} resolved` : ""]
+    .filter(Boolean)
+    .join(" and ");
   await recordEvent(goal.id, { role: "publisher", summary: `Sent ${what} to ${where}.`, delivered: sending.length, held });
 }
 
@@ -68,7 +105,12 @@ export async function publishReport(goal: Goal, report: string): Promise<void> {
   const destination = await getDestination(goal.destinationId);
   await deliver(destination, { title: goal.title, body: report, goalId: goal.id, idempotencyKey: `${goal.id}:report` });
   await finish(goal, report);
-  await recordEvent(goal.id, { role: "publisher", summary: `Report sent to ${destination.kind === "web" ? "the web inbox" : destination.kind === "teams" ? "Teams" : destination.address}.`, delivered: 1, held: 0 });
+  await recordEvent(goal.id, {
+    role: "publisher",
+    summary: `Report sent to ${destination.kind === "web" ? "the web inbox" : destination.kind === "teams" ? "Teams" : destination.address}.`,
+    delivered: 1,
+    held: 0,
+  });
 }
 
 /**
@@ -93,4 +135,3 @@ export function dedupeWithinRun(ranked: Finding[]): { kept: Finding[]; duplicate
 async function finish(goal: Goal, result: string) {
   await db().update(goals).set({ result }).where(eq(goals.id, goal.id));
 }
-

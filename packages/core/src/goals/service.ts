@@ -122,7 +122,8 @@ export const goalService = {
     const [updated] = await db()
       .update(goals)
       .set({ status: "cancelled", finishedAt: new Date() })
-      .where(eq(goals.id, id))
+      // Only a live goal: one that finished meanwhile keeps its status (and the findings it announced).
+      .where(and(eq(goals.id, id), inArray(goals.status, ["queued", "running"])))
       .returning();
     return updated ?? row;
   },
@@ -207,7 +208,9 @@ export const goalService = {
     return db()
       .select()
       .from(findings)
-      .where(or(gte(findings.createdAt, since), eq(findings.feedback, "not_useful"), and(eq(findings.feedback, "snoozed"), gt(findings.snoozedUntil, new Date()))))
+      .where(
+        or(gte(findings.createdAt, since), eq(findings.feedback, "not_useful"), and(eq(findings.feedback, "snoozed"), gt(findings.snoozedUntil, new Date()))),
+      )
       .orderBy(desc(findings.createdAt));
   },
 };
