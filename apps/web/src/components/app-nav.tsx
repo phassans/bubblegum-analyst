@@ -23,7 +23,6 @@ export function AppNav({ className }: { className?: string }) {
             <Link
               key={href}
               href={href}
-              data-tour={label === "Patrol" ? "patrol" : undefined}
               className={cn(
                 "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                 active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",

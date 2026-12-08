@@ -3,11 +3,11 @@
 import type { AutoPatrolStatus } from "@bubblegum/core/goals";
 import { ChevronRight, Loader2, Radar } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AppNav } from "@/components/app-nav";
-import { TourButton, TourPanel, useTour } from "@/components/tour";
-import { patrolSteps, WhatIsPatrolButton, WhatIsPatrolDialog } from "./patrol-guide";
+import { AppHeader } from "@/components/app-header";
+import { TOUR_PATROL_TAB, TOUR_RUN_PATROL, useTourStart } from "@/components/tour";
+import { WhatIsPatrolButton, WhatIsPatrolDialog } from "./patrol-guide";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePolling } from "@/hooks/use-polling";
@@ -32,7 +32,7 @@ export function PatrolPage() {
   const [selectedRun, setSelectedRun] = useState<string | null>(params.get("run"));
   const [starting, setStarting] = useState(false);
   const [explainer, setExplainer] = useState(false);
-  const tour = useTour("patrol");
+  const startTour = useTourStart();
 
   const running = goals.data?.find((g) => g.kind === "patrol" && (g.status === "running" || g.status === "queued"));
   const lastPatrol = goals.data?.find((g) => g.kind === "patrol");
@@ -57,6 +57,22 @@ export function PatrolPage() {
     }
   }
 
+  // The tour switches tabs and can start a run.
+  const runPatrolRef = useRef(runPatrol);
+  useEffect(() => {
+    runPatrolRef.current = runPatrol;
+  });
+  useEffect(() => {
+    const onTab = (event: Event) => setTab((event as CustomEvent<Tab>).detail);
+    const onRun = () => void runPatrolRef.current();
+    window.addEventListener(TOUR_PATROL_TAB, onTab);
+    window.addEventListener(TOUR_RUN_PATROL, onRun);
+    return () => {
+      window.removeEventListener(TOUR_PATROL_TAB, onTab);
+      window.removeEventListener(TOUR_RUN_PATROL, onRun);
+    };
+  }, []);
+
   function refreshAll() {
     void goals.refresh();
     void findings.refresh();
@@ -65,18 +81,20 @@ export function PatrolPage() {
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <header className="flex h-14 shrink-0 items-center gap-4 border-b px-4">
-        <AppNav />
-        <div className="ml-auto flex items-center gap-3" data-tour="patrol-run">
-          <WhatIsPatrolButton onClick={() => setExplainer(true)} />
-          <TourButton onClick={tour.show} />
-          {lastPatrol && !running && <span className="hidden text-xs text-muted-foreground sm:inline">Last run {timeAgo(lastPatrol.createdAt)}</span>}
-          <Button size="sm" onClick={() => void runPatrol()} disabled={starting || Boolean(running)}>
-            {starting || running ? <Loader2 className="size-3.5 animate-spin" /> : <Radar className="size-3.5" />}
-            {running ? "Patrol running…" : "Run patrol now"}
-          </Button>
-        </div>
-      </header>
+      <AppHeader
+        actions={
+          <>
+            <WhatIsPatrolButton onClick={() => setExplainer(true)} />
+            <div className="flex items-center gap-3" data-tour="patrol-run">
+              {lastPatrol && !running && <span className="hidden text-xs text-muted-foreground sm:inline">Last run {timeAgo(lastPatrol.createdAt)}</span>}
+              <Button size="sm" onClick={() => void runPatrol()} disabled={starting || Boolean(running)}>
+                {starting || running ? <Loader2 className="size-3.5 animate-spin" /> : <Radar className="size-3.5" />}
+                {running ? "Patrol running…" : "Run patrol now"}
+              </Button>
+            </div>
+          </>
+        }
+      />
 
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl px-6 py-6">
@@ -144,8 +162,7 @@ export function PatrolPage() {
           </Tabs>
         </div>
       </main>
-      <WhatIsPatrolDialog open={explainer} onOpenChange={setExplainer} onTour={tour.show} />
-      {tour.open && <TourPanel steps={patrolSteps(setTab, () => void runPatrol())} onClose={tour.close} />}
+      <WhatIsPatrolDialog open={explainer} onOpenChange={setExplainer} onTour={() => startTour("Patrol")} />
     </div>
   );
 }

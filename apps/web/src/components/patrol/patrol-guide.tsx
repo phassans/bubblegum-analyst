@@ -3,7 +3,6 @@
 import { CircleHelp, Compass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { TourStep } from "@/components/tour";
 
 /** How a finding is made, in order: code finds symptoms, AI explains and checks them, only what survives reaches you. */
 const PIPELINE = [
@@ -42,8 +41,8 @@ export function WhatIsPatrolDialog({ open, onOpenChange, onTour }: { open: boole
         <DialogHeader>
           <DialogTitle>What is Patrol?</DialogTitle>
           <DialogDescription className="text-[13px] leading-relaxed">
-            The analyst answers when you ask. Patrol is the same analyst working when you don&rsquo;t: it goes through your data looking for costly problems, works
-            out why they happen, checks its own work, and tells you only what is new and worth acting on.
+            The analyst answers when you ask. Patrol is the same analyst working when you don&rsquo;t: it goes through your data looking for costly problems,
+            works out why they happen, checks its own work, and tells you only what is new and worth acting on.
           </DialogDescription>
         </DialogHeader>
 
@@ -99,47 +98,4 @@ export function WhatIsPatrolDialog({ open, onOpenChange, onTour }: { open: boole
       </DialogContent>
     </Dialog>
   );
-}
-
-type Tab = "findings" | "runs" | "rules";
-
-/** The Patrol page tour: each step outlines its part of the page and opens the tab it describes. */
-export function patrolSteps(setTab: (tab: Tab) => void, runPatrol: () => void): TourStep[] {
-  return [
-    {
-      target: "patrol-intro",
-      title: "Patrol works while you don't",
-      body: "After every upload and each morning, agents check your data for costly problems, work out why, and check their own work. Only what is new and worth acting on reaches you, here and in the inbox or Teams.",
-    },
-    {
-      target: "patrol-metrics",
-      title: "What's at stake",
-      body: "At stake adds up the yearly dollar impact of open findings. Resolved counts what was fixed in the last 30 days; Last run shows when Patrol last looked, and what the AI cost.",
-    },
-    {
-      target: "patrol-tabs",
-      title: "Findings",
-      body: "Each finding says what is wrong, why, and what it costs, with the evidence and SQL behind it. Mark it Useful, Not useful or Snooze to teach the next run, or open it to ask the analyst about it.",
-      onEnter: () => setTab("findings"),
-    },
-    {
-      target: "patrol-tabs",
-      title: "Runs, step by step",
-      body: "Open any run to follow it: which rules fired, the planner's hypotheses, each investigator's queries and conclusion, the critic's verdict, and the model cost.",
-      onEnter: () => setTab("runs"),
-    },
-    {
-      target: "patrol-tabs",
-      title: "Rules and your watches",
-      body: 'Built-in rules for rent rolls and T12s (switch them off or change thresholds), and the watches you set up by chatting, marked From chat. Add your own from the chat: "tell me when…".',
-      onEnter: () => setTab("rules"),
-    },
-    {
-      target: "patrol-run",
-      title: "Run it now",
-      body: "Patrol runs by itself, but you can start a run any time. It takes a few minutes; you can watch it in Runs.",
-      action: { kind: "call", run: runPatrol },
-      actionLabel: "Run patrol now",
-    },
-  ];
 }

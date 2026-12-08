@@ -2,11 +2,27 @@
 
 import { isWatchFinding } from "@bubblegum/core/goals/brief";
 import type { UIMessage } from "ai";
-import { AlarmClock, ArrowLeft, Bell, CheckCircle2, FileText, Mail, ChevronRight, Gavel, Lightbulb, Loader2, MessagesSquare, ScanSearch, Search, ThumbsDown, ThumbsUp } from "lucide-react";
+import {
+  AlarmClock,
+  ArrowLeft,
+  Bell,
+  CheckCircle2,
+  FileText,
+  Mail,
+  ChevronRight,
+  Gavel,
+  Lightbulb,
+  Loader2,
+  MessagesSquare,
+  ScanSearch,
+  Search,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { AppNav } from "@/components/app-nav";
+import { AppHeader } from "@/components/app-header";
 import { ChatPanel } from "@/components/chat/chat-panel";
 import { FindingBriefView } from "./finding-brief";
 import { StatusControl } from "./finding-status";
@@ -50,12 +66,11 @@ export function FindingPage({ id }: { id: string }) {
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <header className="flex h-14 shrink-0 items-center gap-4 border-b px-4">
-        <AppNav />
+      <AppHeader>
         <Link href="/patrol" className="ml-2 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-3.5" /> All findings
         </Link>
-      </header>
+      </AppHeader>
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_30rem]">
         <main className="min-h-0 overflow-y-auto">
@@ -192,7 +207,11 @@ function Case({ detail, onChange, onAsk }: { detail: FindingDetailJson; onChange
               note={`AI, with ${investigation.sql.length} quer${investigation.sql.length === 1 ? "y" : "ies"} over your data`}
             />
           )}
-          <Step icon={<Gavel className="size-3.5" />} title={`The critic ${finding.verdict === "approved" ? "approved it" : finding.verdict}`} note="AI skeptic: recalculates, looks for innocent explanations">
+          <Step
+            icon={<Gavel className="size-3.5" />}
+            title={`The critic ${finding.verdict === "approved" ? "approved it" : finding.verdict}`}
+            note="AI skeptic: recalculates, looks for innocent explanations"
+          >
             {finding.verdictReason && <p className="text-xs">{finding.verdictReason}</p>}
           </Step>
         </ol>
@@ -357,7 +376,11 @@ function Feedback({ finding, onChange }: { finding: FindingJson; onChange: () =>
   if (finding.verdict !== "approved") return null;
   async function send(feedback: "useful" | "not_useful" | "snoozed" | "clear") {
     setBusy(true);
-    const response = await fetch(`/api/findings/${finding.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ feedback }) });
+    const response = await fetch(`/api/findings/${finding.id}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ feedback }),
+    });
     setBusy(false);
     if (!response.ok) return toast.error((await response.json()).error ?? "Could not save");
     onChange();

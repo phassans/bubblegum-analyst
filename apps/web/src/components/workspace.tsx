@@ -3,11 +3,10 @@
 import { useCallback, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { ActivityPanel } from "@/components/activity/activity-panel";
-import { AppNav } from "@/components/app-nav";
+import { AppHeader } from "@/components/app-header";
 import { ChatHistory } from "@/components/chat/chat-history";
 import { ChatPanel } from "@/components/chat/chat-panel";
 import { DataPanel } from "@/components/data/data-panel";
-import { TourButton, TourPanel, useTour } from "@/components/tour";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { useChatSession } from "@/hooks/use-chat-session";
 import { usePolling } from "@/hooks/use-polling";
@@ -30,7 +29,6 @@ export function Workspace() {
   const findings = usePolling<FindingJson[]>("/api/patrol/findings", 30_000);
   const [scope, setScope] = useState<Scope>("all");
   const [justAttached, setJustAttached] = useState<string[]>([]);
-  const tour = useTour();
   const layout = useDefaultLayout({ id: "workspace-columns", onlySaveAfterUserInteractions: true });
 
   // Reopening a chat restores the file focus it was using.
@@ -55,78 +53,79 @@ export function Workspace() {
   }
 
   return (
-    <ResizablePanelGroup orientation="horizontal" defaultLayout={layout.defaultLayout} onLayoutChanged={layout.onLayoutChanged} className="bg-background">
-      <ResizablePanel id="data" defaultSize="20" minSize="14" maxSize="40" className="flex flex-col bg-muted/30">
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-          <AppNav />
-          <div className="ml-auto">
-            <TourButton onClick={tour.show} />
+    <div className="flex h-full flex-col bg-background">
+      <AppHeader />
+      <ResizablePanelGroup
+        orientation="horizontal"
+        defaultLayout={layout.defaultLayout}
+        onLayoutChanged={layout.onLayoutChanged}
+        className="min-h-0 flex-1 bg-background"
+      >
+        <ResizablePanel id="data" defaultSize="20" minSize="14" maxSize="40" className="flex flex-col bg-muted/30">
+          <div className="min-h-0 flex-1" data-tour="data">
+            <DataPanel uploads={uploads.data} scope={scope} onScopeChange={setScope} onDataChanged={() => void uploads.refresh()} justAttached={justAttached} />
           </div>
-        </div>
-        <div className="min-h-0 flex-1" data-tour="data">
-          <DataPanel uploads={uploads.data} scope={scope} onScopeChange={setScope} onDataChanged={() => void uploads.refresh()} justAttached={justAttached} />
-        </div>
-      </ResizablePanel>
+        </ResizablePanel>
 
-      <ResizableHandle withHandle />
+        <ResizableHandle withHandle />
 
-      <ResizablePanel id="chat" defaultSize="58" minSize="35" className="min-w-0">
-        {session && (
-          <ChatPanel
-            key={session.id}
-            chatId={session.id}
-            initialMessages={session.snapshot?.messages ?? []}
-            toolbar={
-              <ChatHistory
-                chats={chats.data}
-                currentId={session.id}
-                currentTitle={currentTitle}
-                onOpen={(id) => void open(id)}
-                onDeleted={(id) => {
-                  void chats.refresh();
-                  if (id === session.id) newChat();
-                }}
-              />
-            }
-            onNewChat={newChat}
-            scope={scope}
-            fileCount={uploads.data?.length ?? 0}
-            onResetScope={() => setScope("all")}
-            onAttached={(ids) => {
-              // Attached in chat: listed in the data panel like any upload and marked there. The selection is
-              // kept (all data stays all data); a selection gains the new file so the analyst can see it.
-              setScope((current) => (current === "all" ? "all" : [...new Set([...current, ...ids])]));
-              setJustAttached(ids);
-              void uploads.refresh();
-            }}
-            initialPrompt={seed?.chatId === session.id ? seed.prompt : undefined}
-            onInitialPromptSent={clearSeed}
-            onTurnFinished={() => {
-              void schedules.refresh();
-              void chats.refresh();
-              void goals.refresh();
-            }}
-          />
-        )}
-      </ResizablePanel>
+        <ResizablePanel id="chat" defaultSize="58" minSize="35" className="min-w-0">
+          {session && (
+            <ChatPanel
+              key={session.id}
+              chatId={session.id}
+              initialMessages={session.snapshot?.messages ?? []}
+              toolbar={
+                <ChatHistory
+                  chats={chats.data}
+                  currentId={session.id}
+                  currentTitle={currentTitle}
+                  onOpen={(id) => void open(id)}
+                  onDeleted={(id) => {
+                    void chats.refresh();
+                    if (id === session.id) newChat();
+                  }}
+                />
+              }
+              onNewChat={newChat}
+              scope={scope}
+              fileCount={uploads.data?.length ?? 0}
+              onResetScope={() => setScope("all")}
+              onAttached={(ids) => {
+                // Attached in chat: listed in the data panel like any upload and marked there. The selection is
+                // kept (all data stays all data); a selection gains the new file so the analyst can see it.
+                setScope((current) => (current === "all" ? "all" : [...new Set([...current, ...ids])]));
+                setJustAttached(ids);
+                void uploads.refresh();
+              }}
+              initialPrompt={seed?.chatId === session.id ? seed.prompt : undefined}
+              onInitialPromptSent={clearSeed}
+              onTurnFinished={() => {
+                void schedules.refresh();
+                void chats.refresh();
+                void goals.refresh();
+              }}
+            />
+          )}
+        </ResizablePanel>
 
-      <ResizableHandle withHandle />
+        <ResizableHandle withHandle />
 
-      <ResizablePanel id="activity" defaultSize="22" minSize="16" maxSize="40" className="bg-muted/30">
-        <div className="h-full" data-tour="activity">
-          <ActivityPanel
-            schedules={schedules.data}
-            inbox={inbox.data}
-            goals={goals.data}
-            findings={findings.data}
-            onSchedulesChange={() => void schedules.refresh()}
-            onInboxChange={() => void inbox.refresh()}
-            onAskFollowUp={askFollowUp}
-          />
-        </div>
-      </ResizablePanel>
-      {tour.open && <TourPanel onClose={tour.close} />}
-    </ResizablePanelGroup>
+        <ResizablePanel id="activity" defaultSize="22" minSize="16" maxSize="40" className="bg-muted/30">
+          <div className="h-full" data-tour="activity">
+            <ActivityPanel
+              schedules={schedules.data}
+              inbox={inbox.data}
+              goals={goals.data}
+              findings={findings.data}
+              onSchedulesChange={() => void schedules.refresh()}
+              onInboxChange={() => void inbox.refresh()}
+              onAskFollowUp={askFollowUp}
+            />
+          </div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
+    </div>
   );
 }
 
