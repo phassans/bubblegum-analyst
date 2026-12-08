@@ -15,7 +15,7 @@ import {
 } from "@bubblegum/core/goals";
 import { formatAttachmentNote } from "@bubblegum/core/catalog/attachment-note";
 import { isWatchFinding } from "@bubblegum/core/goals/brief";
-import { appendTurn, historyOf, teamsBot, type ConversationState, type TeamsBot } from "@bubblegum/core/teams";
+import { appendTurn, historyOf, TEAMS_REACTION, tapbackFor, teamsBot, type ConversationState, type TeamsBot } from "@bubblegum/core/teams";
 import type { ModelMessage } from "ai";
 import type { Message, Thread } from "chat";
 
@@ -28,6 +28,9 @@ const SPREADSHEET = /\.(xlsx|xlsm|xls|ods|csv|tsv)$/i;
  */
 function registerHandlers(bot: TeamsBot): TeamsBot {
   bot.onDirectMessage(async (thread, message) => {
+    // A tapback in the tone of the message (thanks, a yes, an alert to set up, a file): best effort, never blocks the answer.
+    const tapback = tapbackFor(message.text ?? "", { hasFile: (message.attachments ?? []).length > 0 });
+    if (tapback) void thread.adapter.addReaction(thread.id, message.id, TEAMS_REACTION[tapback]).catch(() => undefined);
     await thread.startTyping();
     const uploadNote = await ingestAttachments(message);
     const text = [message.text, uploadNote].filter(Boolean).join("\n\n");
