@@ -29,7 +29,7 @@ const SPREADSHEET = /\.(xlsx|xlsm|xls|ods|csv|tsv)$/i;
 function registerHandlers(bot: TeamsBot): TeamsBot {
   bot.onDirectMessage(async (thread, message) => {
     // A tapback in the tone of the message (thanks, a yes, an alert to set up, a file): best effort, never blocks the answer.
-    const tapback = tapbackFor(message.text ?? "", { hasFile: (message.attachments ?? []).length > 0 });
+    const tapback = tapbackFor(message.text ?? "", { hasFile: (message.attachments ?? []).some((a) => a.name && SPREADSHEET.test(a.name) && a.fetchData) });
     if (tapback) void thread.adapter.addReaction(thread.id, message.id, TEAMS_REACTION[tapback]).catch(() => undefined);
     await thread.startTyping();
     const uploadNote = await ingestAttachments(message);

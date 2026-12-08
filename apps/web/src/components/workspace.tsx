@@ -134,6 +134,15 @@ export function Workspace() {
     </div>
   );
 
+  // Until the browser says which layout (the server cannot), show only the header, so no pane mounts twice.
+  if (isMobile === null) {
+    return (
+      <div className="flex h-full flex-col bg-background">
+        <AppHeader />
+      </div>
+    );
+  }
+
   if (isMobile) {
     // Phones: one pane at a time, all kept mounted so a streaming answer or an upload is never cut off.
     return (

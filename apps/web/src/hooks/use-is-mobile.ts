@@ -2,19 +2,21 @@
 
 import { useSyncExternalStore } from "react";
 
-/** Phones and narrow windows (below Tailwind's `md`): one panel at a time instead of side by side. */
+/**
+ * Phones and narrow windows (below Tailwind's `md`) get one pane at a time instead of side by side.
+ * Decided once per page load, not on every resize: switching layouts rebuilds the chat, which would cut
+ * off an answer mid-stream when a phone is turned sideways. `null` until known (the server cannot tell),
+ * so a phone never mounts the desktop layout first.
+ */
 const QUERY = "(max-width: 767px)";
+let decided: boolean | undefined;
 
-function subscribe(onChange: () => void) {
-  const list = window.matchMedia(QUERY);
-  list.addEventListener("change", onChange);
-  return () => list.removeEventListener("change", onChange);
-}
+const subscribe = () => () => undefined;
 
-export function useIsMobile(): boolean {
+export function useIsMobile(): boolean | null {
   return useSyncExternalStore(
     subscribe,
-    () => window.matchMedia(QUERY).matches,
-    () => false,
+    () => (decided ??= window.matchMedia(QUERY).matches),
+    () => null,
   );
 }

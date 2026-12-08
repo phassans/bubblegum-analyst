@@ -17,9 +17,13 @@ export const TEAMS_REACTION: Record<Tapback, string> = {
 export function tapbackFor(text: string, options: { hasFile?: boolean } = {}): Tapback | null {
   const t = text.toLowerCase().trim();
   if (options.hasFile) return "eyes";
-  if (/\b(thanks?|thank you|thx|ty|appreciate|love it|awesome|amazing|great (work|job)|nice( work| one)?|perfect|brilliant)\b/.test(t)) return "heart";
-  if (/\b(lol|haha+|lmao)\b|😂|🤣/.test(t)) return "laugh";
-  if (/\b(remind me|tell me when|alert me|notify me|let me know when|every (day|week|month|monday|morning)|watch\b)/.test(t)) return "pin";
-  if (/^(yes|yep|yeah|yup|sure|ok(ay)?|go ahead|do it|sounds good|confirm(ed)?|approved?|save it|👍)\b/.test(t)) return "like";
+  // Something to set up: a reminder, an alert or a watch, asked for as such.
+  if (/\b(remind me|tell me when|alert me|notify me|let me know when|keep an eye on)\b/.test(t)) return "pin";
+  // A question gets its answer, not a reaction ("what's the perfect reorder level?", "ok but why…?").
+  if (t.endsWith("?")) return null;
+  if (/\bno,? thanks?\b/.test(t)) return null;
+  if (/\b(thanks?|thank you|thx|ty|appreciate it|love it|awesome|amazing|great (work|job)|nice (work|one)|perfect|brilliant)\b/.test(t)) return "heart";
+  if (/\b(lol|haha+|lmao)\b|😂|🤣/u.test(t)) return "laugh";
+  if (/^(?:(?:yes|yep|yeah|yup|sure|ok(?:ay)?|go ahead|do it|sounds good|confirm(?:ed)?|approved?|save it)\b|👍)/u.test(t)) return "like";
   return null;
 }
