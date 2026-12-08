@@ -22,6 +22,11 @@ export const money = (usd: number) => (usd >= 1000 ? `$${(usd / 1000).toFixed(us
 /** "Maple Court: 6 units vacant…", without repeating the property when the headline already starts with it. */
 export const findingTitle = (f: Finding) => (f.headline.toLowerCase().startsWith(f.property.toLowerCase()) ? f.headline : `${f.property}: ${f.headline}`);
 
+export const patrolTitle = (sent: number, resolved: number) =>
+  sent > 0
+    ? `Patrol: ${sent} finding${sent === 1 ? "" : "s"} to review${resolved > 0 ? `, ${resolved} resolved` : ""}`
+    : `Patrol: ${resolved} problem${resolved === 1 ? "" : "s"} resolved`;
+
 export const patrolSummary = (sent: Finding[]) => {
   const total = sent.reduce((sum, f) => sum + f.impactUsdPerYear, 0);
   return `Patrol checked the latest data and found ${sent.length} issue${sent.length === 1 ? "" : "s"} worth about ${money(total)} a year if nothing changes.`;
@@ -48,7 +53,7 @@ export const findingUrl = (findingId: string) => `${appUrl()}/patrol/findings/${
  * button at the bottom of the card, where they could not be told apart. Built from the database, so a
  * click can re-render the card with the finding's new state.
  */
-export function patrolCard(sent: Finding[], held: number): AdaptiveCard {
+export function patrolCard(sent: Finding[], held: number, resolved: Finding[] = []): AdaptiveCard {
   const submit = (findingId: string, action: FindingFeedback | "clear", title: string) => ({
     type: "Action.Submit",
     title,
@@ -73,6 +78,18 @@ export function patrolCard(sent: Finding[], held: number): AdaptiveCard {
       ],
     };
   };
+  const resolvedBlock = {
+    type: "Container",
+    separator: true,
+    spacing: "Large",
+    items: [
+      { type: "TextBlock", text: "Resolved since last time", weight: "Bolder", wrap: true },
+      ...resolved.flatMap((f) => [
+        { type: "TextBlock", text: `✓ ${findingTitle(f)}`, wrap: true },
+        { type: "TextBlock", text: f.resolution ?? "", isSubtle: true, spacing: "None", wrap: true },
+      ]),
+    ],
+  };
   const footer = `${held > 0 ? `${held} smaller finding${held === 1 ? "" : "s"} held for the next digest. ` : ""}Press Ask, or just reply here, to dig into any of these.`;
   return {
     type: "AdaptiveCard",
@@ -80,9 +97,10 @@ export function patrolCard(sent: Finding[], held: number): AdaptiveCard {
     version: "1.5",
     msteams: { width: "Full" },
     body: [
-      { type: "TextBlock", text: `Patrol: ${sent.length} finding${sent.length === 1 ? "" : "s"} to review`, size: "Large", weight: "Bolder", wrap: true },
-      { type: "TextBlock", text: patrolSummary(sent), wrap: true },
+      { type: "TextBlock", text: patrolTitle(sent.length, resolved.length), size: "Large", weight: "Bolder", wrap: true },
+      ...(sent.length > 0 ? [{ type: "TextBlock", text: patrolSummary(sent), wrap: true }] : []),
       ...sent.map(findingBlock),
+      ...(resolved.length > 0 ? [resolvedBlock] : []),
       { type: "TextBlock", text: footer, isSubtle: true, separator: true, wrap: true },
     ],
   };
@@ -90,11 +108,12 @@ export function patrolCard(sent: Finding[], held: number): AdaptiveCard {
 
 /** The card for a run as it stands now (after feedback), for re-rendering on a button click. */
 export async function patrolCardForGoal(goalId: string): Promise<AdaptiveCard | null> {
-  const [sent, unsent] = await Promise.all([
+  const [sent, unsent, resolved] = await Promise.all([
     db().select().from(findings).where(and(eq(findings.goalId, goalId), eq(findings.verdict, "approved"), isNotNull(findings.publishedAt))),
     db().select().from(findings).where(and(eq(findings.goalId, goalId), eq(findings.verdict, "approved"), isNull(findings.publishedAt))),
+    db().select().from(findings).where(eq(findings.resolvedInGoalId, goalId)),
   ]);
-  return sent.length === 0 ? null : patrolCard(rankFindings(sent), unsent.length);
+  return sent.length === 0 && resolved.length === 0 ? null : patrolCard(rankFindings(sent), unsent.length, resolved);
 }
 
 /** Parse a button value; null when it isn't one of ours. */

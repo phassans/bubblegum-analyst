@@ -109,7 +109,8 @@ export function codeChecks(
   if (dismissed) {
     return { verdict: "suppressed", reason: dismissed.feedback === "snoozed" ? "Snoozed by the user." : "Marked not useful by the user." };
   }
-  const recent = previous.find((f) => f.publishedAt && now.getTime() - f.publishedAt.getTime() < NOVELTY_DAYS * 86_400_000);
+  // A problem patrol saw clear up and come back is news again; one the user resolved but still fires is not (data lags).
+  const recent = previous.find((f) => f.publishedAt && f.resolvedBy !== "patrol" && now.getTime() - f.publishedAt.getTime() < NOVELTY_DAYS * 86_400_000);
   if (recent) {
     const change = Math.abs(investigation.impactUsdPerYear - recent.impactUsdPerYear) / Math.max(recent.impactUsdPerYear, 1);
     if (change <= UPDATE_THRESHOLD) {

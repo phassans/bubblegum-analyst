@@ -2,12 +2,13 @@ import { NoOutputGeneratedError } from "ai";
 import { and, eq, ne } from "drizzle-orm";
 import { db, goals } from "../db";
 import { goalService } from "../goals";
-import type { GoalKind, Investigation, Signal, WorkItem } from "../goals/types";
+import { signalKey, type GoalKind, type Investigation, type Signal, type WorkItem } from "../goals/types";
 import { critique } from "./critic";
 import { investigate } from "./investigator";
 import { plan } from "./planner";
 import { publishFindings, publishReport } from "./publisher";
-import { effectiveRuleSet, scan } from "../rules";
+import { effectiveRuleSet, scanWithCoverage } from "../rules";
+import { resolveCleared } from "./resolver";
 import { isCancelled, loadGoal, overBudget, recordEvent } from "./shared";
 import { writeReport } from "./writer";
 
@@ -23,8 +24,10 @@ export async function beginGoal(goalId: string): Promise<GoalKind> {
 }
 
 export async function scanStep(goalId: string): Promise<Signal[]> {
-  const signals = await scan(await effectiveRuleSet());
+  const { signals, checked } = await scanWithCoverage(await effectiveRuleSet());
   await recordEvent(goalId, { role: "scanner", signals });
+  // Earlier findings whose rules no longer fire are resolved now, and announced by this run's publisher.
+  await resolveCleared(goalId, new Set(signals.map(signalKey)), checked);
   return signals;
 }
 
@@ -81,9 +84,9 @@ export async function writeAndPublishStep(goalId: string, investigations: Invest
   await publishReport(goal, await writeReport(goal, investigations));
 }
 
+/** Nothing to investigate; the publisher still announces anything this run resolved. */
 export async function noSignalsStep(goalId: string): Promise<void> {
-  await recordEvent(goalId, { role: "publisher", summary: "No rule fired: nothing to investigate this cycle.", delivered: 0, held: 0 });
-  await db().update(goals).set({ result: "No rule fired this cycle." }).where(eq(goals.id, goalId));
+  await publishFindings(await loadGoal(goalId), "No rule fired: nothing to investigate this cycle.");
 }
 
 export async function completeGoal(goalId: string): Promise<void> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Finding } from "../src/db";
-import { codeChecks, dedupeWithinRun, fingerprintOf, rankFindings } from "../src/goal-runner";
+import { clearedResolution, codeChecks, dedupeWithinRun, fingerprintOf, rankFindings } from "../src/goal-runner";
 import { evaluateRule, loadDefaultRuleSet, type MetricPoint } from "../src/rules";
 import { parseFeedbackValue, patrolCard, type Investigation } from "../src/goals";
 
@@ -72,6 +72,12 @@ const finding = (overrides: Partial<Finding>): Finding => ({
   feedback: null,
   snoozedUntil: null,
   publishedAt: null,
+  investigation: null,
+  status: "open",
+  resolvedAt: null,
+  resolvedBy: null,
+  resolution: null,
+  resolvedInGoalId: null,
   createdAt: new Date(),
   ...overrides,
 });
@@ -178,5 +184,51 @@ describe("patrolCard (Teams)", () => {
       findingId: "b429ce9f-0d52-4e63-92d1-f53847c58b2b",
       feedback: null,
     });
+  });
+});
+
+describe("resolution", () => {
+  const key = "vacancy_increase|maple court|vacancy";
+  const other = "vacancy_increase|pine terrace|vacancy";
+  const checked = new Map([
+    [key, { period: "2026-12-31", label: "Vacancy up more than 2 points" }],
+    [other, { period: "2026-12-31", label: "Vacancy up more than 2 points" }],
+  ]);
+
+  it("resolves a finding when its rule was checked on current data and did not fire", () => {
+    expect(clearedResolution({ signalKeys: [key] }, new Set([other]), checked)).toBe("Back within the rule (Vacancy up more than 2 points) as of 2026-12-31.");
+  });
+
+  it("keeps it open while the rule still fires", () => {
+    expect(clearedResolution({ signalKeys: [key] }, new Set([key]), checked)).toBeNull();
+  });
+
+  it("never resolves on a rule the scan did not check (disabled, or its data not loaded)", () => {
+    expect(clearedResolution({ signalKeys: [key] }, new Set(), new Map())).toBeNull();
+    expect(clearedResolution({ signalKeys: [key, "expense_spike|maple court|r&m"] }, new Set(), checked)).toBeNull();
+  });
+
+  it("never resolves findings with no rule behind them", () => {
+    expect(clearedResolution({ signalKeys: [] }, new Set(), checked)).toBeNull();
+  });
+
+  it("reports a problem again when it comes back after patrol saw it clear up", () => {
+    const now = new Date("2026-12-07T12:00:00Z");
+    const fp = fingerprintOf(investigation(0));
+    const sent = { fingerprint: fp, publishedAt: new Date("2026-12-01T12:00:00Z") };
+    expect(codeChecks(investigation(100_000), fp, [finding({ ...sent })], now)?.verdict).toBe("suppressed");
+    expect(codeChecks(investigation(100_000), fp, [finding({ ...sent, status: "resolved", resolvedBy: "patrol" })], now)).toBeNull();
+    // Resolved by the user while the data still shows it: not news yet.
+    expect(codeChecks(investigation(100_000), fp, [finding({ ...sent, status: "resolved", resolvedBy: "user" })], now)?.verdict).toBe("suppressed");
+  });
+
+  it("announces resolutions on the card, with or without new findings", () => {
+    const resolved = [finding({ id: "r", headline: "Maple Court vacancy up 5 points", status: "resolved", resolution: "Back within the rule as of 2026-12-31." })];
+    const texts = (card: Record<string, unknown>) => JSON.stringify(card);
+    const onlyResolved = patrolCard([], 0, resolved);
+    expect(texts(onlyResolved)).toContain("Patrol: 1 problem resolved");
+    expect(texts(onlyResolved)).toContain("Resolved since last time");
+    expect(texts(onlyResolved)).not.toContain("found 0 issues");
+    expect(texts(patrolCard([finding({ id: "a" })], 0, resolved))).toContain("Patrol: 1 finding to review, 1 resolved");
   });
 });

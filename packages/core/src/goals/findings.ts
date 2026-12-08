@@ -66,9 +66,10 @@ export async function findingDetail(id: string): Promise<FindingDetail | null> {
 export function findingBrief(detail: FindingDetail): string {
   const { finding, investigation } = detail;
   const feedback = finding.feedback ? `\nUser feedback: ${finding.feedback.replace("_", " ")}.` : "";
+  const status = { open: "Open.", in_progress: "Working on it (the user is handling it).", resolved: `Resolved${finding.resolvedAt ? ` on ${finding.resolvedAt.toISOString().slice(0, 10)}` : ""}: ${finding.resolution ?? ""}` }[finding.status];
   return [
     `Finding ${finding.id}: ${detail.title}`,
-    `Property: ${finding.property}. Kind: ${finding.kind}. Impact: about ${money(finding.impactUsdPerYear)} a year (${finding.confidence} confidence). Found ${finding.createdAt.toISOString().slice(0, 10)}${detail.run ? ` by "${detail.run.title}"` : ""}.${feedback}`,
+    `Property: ${finding.property}. Kind: ${finding.kind}. Impact: about ${money(finding.impactUsdPerYear)} a year (${finding.confidence} confidence). Found ${finding.createdAt.toISOString().slice(0, 10)}${detail.run ? ` by "${detail.run.title}"` : ""}.\nStatus: ${status}${feedback}`,
     detail.signals.length ? `Rules that fired: ${detail.signals.map((s) => `${s.property} · ${s.description}`).join("; ")}` : "",
     detail.hypothesis ? `Hypothesis tested: ${detail.hypothesis}` : "",
     `What patrol reported:\n${finding.body}`,

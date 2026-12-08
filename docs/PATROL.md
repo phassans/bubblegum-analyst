@@ -86,6 +86,15 @@ The **Rules** tab on the Patrol page can turn a rule on or off, change threshold
 | UI | `apps/web/src/components/patrol/`, page `/patrol` |
 | Tests | `packages/core/test/patrol.test.ts` (rules, materiality, novelty, fingerprints, ranking) |
 
+## Resolution: closing the loop
+
+Each finding has a status: **Open**, **Working on it** or **Resolved**, set on its page (or by asking the analyst, on the web or in Teams).
+
+- **Patrol resolves findings by itself.** At the start of every run, after the scan, any open finding that was sent is marked resolved when *every* rule behind it was checked on the current data and none fired. A rule that is disabled, or whose data is not loaded, is not checked, so it never counts as a fix; findings with no rule behind them are never auto-resolved; findings marked Not useful are left alone.
+- **Announced once.** That run's message (web inbox and Teams card) has a *Resolved since last time* section, even when there is nothing new to report.
+- **Recurrence is news.** If a problem patrol saw clear up comes back, it is reported again, inside the 30-day novelty window too. A finding *you* marked resolved while its rule still fires is not re-sent within 30 days (data often lags the fix).
+- The Findings tab lists open findings (Working on it first) and a separate Resolved list; the Open findings count and dollar total exclude resolved ones.
+
 ## Not built yet
 
 - Re-planning mid-run after a large finding; pausing a task to ask the user a question.

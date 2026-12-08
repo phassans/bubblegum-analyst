@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { db, findings, goals, type Finding, type Goal } from "../db";
 import { deliver, getDestination } from "../delivery";
-import { findingTitle, money, patrolCard, patrolSummary, rankFindings } from "../goals/card";
+import { findingTitle, money, patrolCard, patrolSummary, patrolTitle, rankFindings } from "../goals/card";
 
 export { rankFindings };
 import { isCancelled, recordEvent } from "./shared";
@@ -13,8 +13,10 @@ export const MAX_FINDINGS_PER_PUSH = 3;
  * The publisher is plain code: the critic decides what is true and worth saying; the publisher
  * decides what goes out, in what order and form, sends it once, and records it.
  */
-export async function publishFindings(goal: Goal): Promise<void> {
+export async function publishFindings(goal: Goal, nothingNew = "No new material findings this cycle."): Promise<void> {
   if (await isCancelled(goal.id)) return;
+  // Earlier findings this run saw clear up (resolver): announced once, here.
+  const resolved = await db().select().from(findings).where(eq(findings.resolvedInGoalId, goal.id));
   // From the table, not the critic's return value: after a retry this is the one current row per problem.
   const approved = await db().select().from(findings).where(and(eq(findings.goalId, goal.id), eq(findings.verdict, "approved")));
   const { kept: ranked, duplicates } = dedupeWithinRun(rankFindings(approved));
@@ -26,33 +28,36 @@ export async function publishFindings(goal: Goal): Promise<void> {
   }
   const sending = ranked.slice(0, MAX_FINDINGS_PER_PUSH);
   const held = ranked.length - sending.length;
-  if (sending.length === 0) {
-    await finish(goal, "No new material findings this cycle.");
-    await recordEvent(goal.id, { role: "publisher", summary: "Nothing new and material to push.", delivered: 0, held: 0 });
+  if (sending.length === 0 && resolved.length === 0) {
+    await finish(goal, nothingNew);
+    await recordEvent(goal.id, { role: "publisher", summary: nothingNew === "No new material findings this cycle." ? "Nothing new and material to push." : nothingNew, delivered: 0, held: 0 });
     return;
   }
 
   // Markdown for the web inbox and the run's record; Teams gets the same content as a card with buttons.
   const body = [
-    patrolSummary(sending),
+    sending.length > 0 ? patrolSummary(sending) : "",
     ...sending.map((f, i) => `### ${i + 1}. ${findingTitle(f)}\n_~${money(f.impactUsdPerYear)}/yr · ${f.confidence} confidence · checked by the critic_\n\n${f.body}`),
     held > 0 ? `_${held} smaller finding${held === 1 ? "" : "s"} held for the next digest._` : "",
-    `_Mark them Useful, Not useful or Snooze on the Patrol page (or with the buttons in Teams)._`,
+    resolved.length > 0 ? `### Resolved since last time\n${resolved.map((f) => `- ✓ ${findingTitle(f)}: ${f.resolution}`).join("\n")}` : "",
+    sending.length > 0 ? `_Mark them Useful, Not useful or Snooze on the Patrol page (or with the buttons in Teams)._` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
 
   const destination = await getDestination(goal.destinationId);
   await deliver(destination, {
-    title: `Patrol: ${sending.length} finding${sending.length === 1 ? "" : "s"} to review`,
+    title: patrolTitle(sending.length, resolved.length),
     body,
-    card: patrolCard(sending, held),
+    card: patrolCard(sending, held, resolved),
     goalId: goal.id,
     idempotencyKey: `${goal.id}:publish`,
   });
-  await db().update(findings).set({ publishedAt: new Date() }).where(inArray(findings.id, sending.map((f) => f.id)));
+  if (sending.length > 0) await db().update(findings).set({ publishedAt: new Date() }).where(inArray(findings.id, sending.map((f) => f.id)));
   await finish(goal, body);
-  await recordEvent(goal.id, { role: "publisher", summary: `Sent ${sending.length} finding(s) to ${destination.kind === "web" ? "the web inbox" : destination.kind === "teams" ? "Teams" : destination.address}.`, delivered: sending.length, held });
+  const where = destination.kind === "web" ? "the web inbox" : destination.kind === "teams" ? "Teams" : destination.address;
+  const what = [sending.length > 0 ? `${sending.length} finding(s)` : "", resolved.length > 0 ? `${resolved.length} resolved` : ""].filter(Boolean).join(" and ");
+  await recordEvent(goal.id, { role: "publisher", summary: `Sent ${what} to ${where}.`, delivered: sending.length, held });
 }
 
 /** A task's report, delivered once to where the user asked. */

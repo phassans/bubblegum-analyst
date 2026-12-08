@@ -4,6 +4,9 @@ export type GoalKind = "patrol" | "task";
 export type GoalStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 export type FindingVerdict = "approved" | "rejected" | "suppressed";
 export type FindingFeedback = "useful" | "not_useful" | "snoozed";
+/** Where a finding stands: open, being handled, or resolved (by the user, or by patrol when its rule stops firing). */
+export type FindingStatus = "open" | "in_progress" | "resolved";
+export type ResolvedBy = "user" | "patrol";
 
 /** A rule that fired in the scanner: a symptom, not yet a finding. */
 export interface Signal {

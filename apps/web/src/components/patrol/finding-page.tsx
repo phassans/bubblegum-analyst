@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppNav } from "@/components/app-nav";
 import { ChatPanel } from "@/components/chat/chat-panel";
+import { StatusControl } from "./finding-status";
 import { Markdown } from "@/components/chat/markdown";
 import { ResultTable } from "@/components/chat/result-table";
 import { Button } from "@/components/ui/button";
@@ -125,10 +126,23 @@ function Case({ detail, onChange, onAsk }: { detail: FindingDetailJson; onChange
           <span className="text-2xl font-semibold tabular-nums">{money(finding.impactUsdPerYear)}</span>
           <span className="text-sm text-muted-foreground">a year if nothing changes · {finding.confidence} confidence · checked by the critic</span>
         </div>
-        <Feedback finding={finding} onChange={onChange} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {finding.verdict === "approved" && <StatusControl finding={finding} onChange={onChange} />}
+          <Feedback finding={finding} onChange={onChange} />
+        </div>
+        {finding.status === "resolved" && (
+          <p className="flex items-start gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+            <CheckCircle2 className="mt-px size-3.5 shrink-0" />
+            <span>
+              Resolved{finding.resolvedAt ? ` ${formatDateTime(finding.resolvedAt)}` : ""}
+              {finding.resolvedBy === "patrol" ? " by patrol" : ""}. {finding.resolution}
+              {finding.resolvedBy === "patrol" && " If it comes back, patrol will report it again."}
+            </span>
+          </p>
+        )}
       </section>
 
-      <NextSteps title={detail.title} property={finding.property} onAsk={onAsk} />
+      {finding.status !== "resolved" && <NextSteps title={detail.title} property={finding.property} onAsk={onAsk} />}
 
       <section className="rounded-xl border bg-card p-5 text-sm">
         <Markdown>{finding.body}</Markdown>

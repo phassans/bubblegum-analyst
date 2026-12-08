@@ -31,7 +31,7 @@ export function PatrolPage() {
 
   const running = goals.data?.find((g) => g.kind === "patrol" && (g.status === "running" || g.status === "queued"));
   const lastPatrol = goals.data?.find((g) => g.kind === "patrol");
-  const open = (findings.data ?? []).filter((f) => f.feedback !== "not_useful" && f.feedback !== "snoozed");
+  const open = (findings.data ?? []).filter((f) => f.status !== "resolved" && f.feedback !== "not_useful" && f.feedback !== "snoozed");
   const activeRules = rules.data?.rules.filter((r) => r.enabled).length;
 
   async function runPatrol() {

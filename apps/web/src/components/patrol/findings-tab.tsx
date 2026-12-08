@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { formatDateTime } from "@/lib/format";
@@ -33,7 +34,10 @@ export function FindingsTab({
   }
   const missing = highlight && !findings.some((f) => f.id === highlight);
   const dismissed = (f: FindingJson) => f.feedback === "not_useful" || f.feedback === "snoozed";
-  const ordered = [...findings].sort((a, b) => Number(dismissed(a)) - Number(dismissed(b)));
+  // Open first (being worked on, then the rest), dismissed last; resolved ones go in their own list below.
+  const rank = (f: FindingJson) => (dismissed(f) ? 2 : f.status === "in_progress" ? 0 : 1);
+  const ordered = findings.filter((f) => f.status !== "resolved").sort((a, b) => rank(a) - rank(b));
+  const resolved = findings.filter((f) => f.status === "resolved");
   return (
     <>
       {missing && (
@@ -66,6 +70,26 @@ export function FindingsTab({
           );
         })}
       </ul>
+      {ordered.length === 0 && <EmptyHint>Nothing open: every recent finding is resolved.</EmptyHint>}
+      {resolved.length > 0 && (
+        <section className="mt-8">
+          <h3 className="mb-2 text-sm font-semibold">Resolved</h3>
+          <ul className="divide-y rounded-lg border">
+            {resolved.map((f) => (
+              <li key={f.id} id={`finding-${f.id}`} className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-2 text-xs", f.id === highlight && "bg-primary/5")}>
+                <CheckCircle2 className="size-3.5 shrink-0 self-center text-emerald-600" />
+                <Link href={`/patrol/findings/${f.id}`} className="min-w-0 flex-1 font-medium hover:underline">
+                  {f.headline.toLowerCase().startsWith(f.property.toLowerCase()) ? f.headline : `${f.property}: ${f.headline}`}
+                </Link>
+                <span className="text-muted-foreground">
+                  {f.resolvedBy === "patrol" ? "by patrol" : "by you"}
+                  {f.resolvedAt ? `, ${formatDateTime(f.resolvedAt)}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

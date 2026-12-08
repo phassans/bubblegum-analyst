@@ -208,6 +208,7 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
             impactUsdPerYear: Math.round(f.impactUsdPerYear),
             confidence: f.confidence,
             found: f.createdAt.toISOString().slice(0, 10),
+            status: f.status,
             feedback: f.feedback,
           })),
         ),
@@ -231,6 +232,17 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
         safely(async () => {
           const f = await goalService.feedback(id, feedback === "clear" ? null : feedback);
           return { recorded: feedback, finding: findingTitle(f) };
+        }),
+    }),
+
+    set_finding_status: tool({
+      description:
+        "Set where a patrol finding stands: open, in_progress (the user is working on it) or resolved (the user says it is fixed). Only when the user says so. Patrol also resolves findings by itself when their rule stops firing.",
+      inputSchema: z.object({ id: z.string().uuid(), status: z.enum(["open", "in_progress", "resolved"]) }),
+      execute: ({ id, status }) =>
+        safely(async () => {
+          const f = await goalService.setStatus(id, status);
+          return { status: f.status, finding: findingTitle(f) };
         }),
     }),
 

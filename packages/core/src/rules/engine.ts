@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { catalog } from "../catalog";
-import type { Signal } from "../goals/types";
+import { signalKey, type Signal } from "../goals/types";
 
 /**
  * The rule engine: plain code, no AI. Metrics say how a number is computed (engineer-reviewed SQL);
@@ -43,8 +43,19 @@ export interface MetricPoint {
   value: number;
 }
 
+/** What a scan checked: per signal key (rule|property|subject), the latest period it saw and the rule's label. */
+export type ScanCoverage = Map<string, { period: string; label: string }>;
+
 /** Compute each metric once (a metric whose tables are not loaded yields nothing), then apply every enabled rule. */
 export async function scan(ruleSet: RuleSet): Promise<Signal[]> {
+  return (await scanWithCoverage(ruleSet)).signals;
+}
+
+/**
+ * The scan, plus everything it checked. A finding is only resolved when its rule was checked against
+ * current data and did not fire: a disabled rule or a removed file is not a fix.
+ */
+export async function scanWithCoverage(ruleSet: RuleSet): Promise<{ signals: Signal[]; checked: ScanCoverage }> {
   const tables = new Set((await catalog.listTables()).map((t) => t.name));
   const enabled = ruleSet.rules.filter((r) => r.enabled);
   const points = new Map<string, MetricPoint[]>();
@@ -53,7 +64,15 @@ export async function scan(ruleSet: RuleSet): Promise<Signal[]> {
     if (!metric || !referencedTables(metric.sql).every((t) => tables.has(t))) continue;
     points.set(name, await computeMetric(metric.sql));
   }
-  return enabled.flatMap((rule) => evaluateRule(rule, points.get(rule.metric) ?? []));
+  const checked: ScanCoverage = new Map();
+  for (const rule of enabled) {
+    for (const p of points.get(rule.metric) ?? []) {
+      const key = signalKey({ rule: rule.name, property: p.property, subject: p.subject });
+      const seen = checked.get(key);
+      if (!seen || p.period > seen.period) checked.set(key, { period: p.period, label: rule.label });
+    }
+  }
+  return { signals: enabled.flatMap((rule) => evaluateRule(rule, points.get(rule.metric) ?? [])), checked };
 }
 
 async function computeMetric(sql: string): Promise<MetricPoint[]> {

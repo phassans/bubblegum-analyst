@@ -15,6 +15,7 @@ import type { FindingJson, GoalJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DeliveryBadge } from "@/components/activity/delivery-badge";
 import { StatusBadge } from "./run-card";
+import { FindingStatusBadge } from "./finding-status";
 
 /** One patrol cycle or task, role by role: what each agent did, what the critic decided, what went out. */
 export function RunDetail({ goal, onChange }: { goal: GoalJson; onChange: () => void }) {
@@ -270,6 +271,7 @@ export function FindingCard({ finding, onChange, source }: { finding: FindingJso
     <li className={cn("rounded-lg border p-3", finding.verdict !== "approved" && "bg-muted/40")}>
       <div className="flex items-start gap-2">
         <VerdictBadge verdict={finding.verdict} />
+        {finding.verdict === "approved" && <FindingStatusBadge status={finding.status} />}
         <p className="min-w-0 flex-1 text-sm font-medium">
           {finding.headline.toLowerCase().startsWith(finding.property.toLowerCase()) ? finding.headline : `${finding.property}: ${finding.headline}`}
         </p>

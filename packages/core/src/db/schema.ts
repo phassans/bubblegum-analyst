@@ -3,7 +3,7 @@ import { boolean, doublePrecision, index, integer, jsonb, pgTable, text, timesta
 import type { UIMessage } from "ai";
 import type { ColumnSpec, ReconciliationCheck, SourceFormat } from "../ingest/types";
 import type { Cadence, ScheduleAction } from "../schedules/types";
-import type { GoalEventDetail, GoalKind, GoalStatus, FindingVerdict, FindingFeedback, Investigation } from "../goals/types";
+import type { GoalEventDetail, GoalKind, GoalStatus, FindingVerdict, FindingFeedback, FindingStatus, Investigation, ResolvedBy } from "../goals/types";
 
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -141,6 +141,13 @@ export const findings = pgTable(
     feedback: text("feedback").$type<FindingFeedback>(),
     snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    status: text("status").$type<FindingStatus>().notNull().default("open"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedBy: text("resolved_by").$type<ResolvedBy>(),
+    /** One line: "Marked resolved by you", or what patrol saw ("Vacancy back within the rule as of 2026-12-31"). */
+    resolution: text("resolution"),
+    /** The patrol run that saw the rule stop firing: that run's message announces it, once. */
+    resolvedInGoalId: uuid("resolved_in_goal_id"),
     createdAt: createdAt(),
   },
   (t) => [index("findings_by_fingerprint").on(t.fingerprint, t.createdAt), uniqueIndex("findings_goal_fingerprint").on(t.goalId, t.fingerprint)],

@@ -5,7 +5,7 @@ import { db, destinations, findings, goalEvents, goals, type Destination, type F
 import { deliver, getDestination, teamsDestinations, webInbox } from "../delivery";
 import { patrolCardForGoal } from "./card";
 import { temporalClient, WORKFLOWS } from "../temporal";
-import type { FindingFeedback, GoalKind } from "./types";
+import type { FindingFeedback, FindingStatus, GoalKind } from "./types";
 
 export interface NewGoal {
   kind: GoalKind;
@@ -154,6 +154,24 @@ export const goalService = {
   async feedback(findingId: string, feedback: FindingFeedback | null): Promise<Finding> {
     const snoozedUntil = feedback === "snoozed" ? new Date(Date.now() + 30 * 86_400_000) : null;
     const [row] = await db().update(findings).set({ feedback, snoozedUntil }).where(eq(findings.id, findingId)).returning();
+    if (!row) throw new Error(`No finding with id ${findingId}`);
+    return row;
+  },
+
+  /** Open, Working on it, or Resolved (by the user). Reopening clears any resolution, including patrol's. */
+  async setStatus(findingId: string, status: FindingStatus): Promise<Finding> {
+    const resolved = status === "resolved";
+    const [row] = await db()
+      .update(findings)
+      .set({
+        status,
+        resolvedAt: resolved ? new Date() : null,
+        resolvedBy: resolved ? "user" : null,
+        resolution: resolved ? "Marked resolved by you." : null,
+        resolvedInGoalId: null,
+      })
+      .where(eq(findings.id, findingId))
+      .returning();
     if (!row) throw new Error(`No finding with id ${findingId}`);
     return row;
   },
