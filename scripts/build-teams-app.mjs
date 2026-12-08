@@ -12,9 +12,10 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const botId = process.env.TEAMS_APP_ID;
 const appUrl = (process.env.TEAMS_APP_URL ?? process.env.APP_URL ?? "").replace(/\/+$/, "");
 if (!botId) throw new Error("Set TEAMS_APP_ID (the bot's Microsoft App ID).");
@@ -27,7 +28,8 @@ const TEAMS_APP_ID = "9a329a83-2c02-48ab-a377-3ccf8613a002";
 const manifest = {
   $schema: "https://developer.microsoft.com/en-us/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
   manifestVersion: "1.17",
-  version: "1.1.0",
+  // Teams only accepts an update with a higher version: TEAMS_APP_VERSION, or a new one per build (minutes since 2026).
+  version: process.env.TEAMS_APP_VERSION ?? `1.1.${Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 60_000)}`,
   id: TEAMS_APP_ID,
   developer: { name: "BubbleGum Analyst", websiteUrl: appUrl, privacyUrl: appUrl, termsOfUseUrl: appUrl },
   name: { short: "BubbleGum Analyst", full: "BubbleGum Analyst: ask your spreadsheets" },

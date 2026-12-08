@@ -49,15 +49,7 @@ export function MessageView({ message, question = "Analyst answer", complete = t
 /** A spreadsheet attached to the conversation: what was loaded, or why it could not be read. */
 function AttachmentCard({ attachment }: { attachment: AttachmentNote }) {
   const [summary, note] = (attachment.summary ?? "").split(". Note: ");
-  const kind = attachment.error
-    ? "Not loaded"
-    : note
-      ? "General table"
-      : /rent roll/i.test(summary ?? "")
-        ? "Rent roll"
-        : /\bT12\b/.test(summary ?? "")
-          ? "T12"
-          : "Table";
+  const kind = attachment.error ? "Not loaded" : attachment.kind === "rent roll" ? "Rent roll" : attachment.kind === "T12" ? "T12" : "Table";
   return (
     <div
       className={cn(
@@ -78,7 +70,7 @@ function AttachmentCard({ attachment }: { attachment: AttachmentNote }) {
           <span className="truncate">{attachment.fileName}</span>
           <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">{kind}</span>
         </p>
-        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{attachment.error ?? summary?.replace(/^.*?: /, "")}</p>
+        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{attachment.error ?? summary}</p>
         {note && <p className="mt-1 text-xs text-amber-700">{note}</p>}
       </div>
     </div>

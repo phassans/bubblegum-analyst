@@ -2,7 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { formatAttachmentNote } from "@bubblegum/core/catalog/attachment-note";
+import { formatAttachmentNote, questionText } from "@bubblegum/core/catalog/attachment-note";
 import { ArrowUp, FileSpreadsheet, Loader2, Paperclip, SquarePen, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -48,6 +48,7 @@ const MAX_BYTES = 4 * 1024 * 1024;
 
 interface UploadResult {
   uploadId?: string;
+  format?: string;
   fileName: string;
   summary?: string;
   notes?: string[];
@@ -135,8 +136,31 @@ export function ChatPanel({
     const list = [...files];
     const rejected = list.filter((f) => !SPREADSHEET.test(f.name) || f.size > MAX_BYTES);
     if (rejected.length > 0) toast.error(`${rejected.map((f) => f.name).join(", ")}: attach Excel, CSV or OpenDocument files up to 4 MB.`);
-    const ok = list.filter((f) => !rejected.includes(f));
-    setAttached((current) => [...current, ...ok.filter((f) => !current.some((c) => c.name === f.name))]);
+    // One file per name: uploads replace by name anyway, so a second "Report.xlsx" would be ambiguous.
+    const next = [...attached];
+    const skipped: string[] = [];
+    for (const f of list.filter((f) => !rejected.includes(f))) {
+      if (next.some((c) => c.name === f.name)) skipped.push(f.name);
+      else next.push(f);
+    }
+    if (skipped.length > 0) toast.message(`Already attached: ${[...new Set(skipped)].join(", ")}`);
+    setAttached(next);
+  }
+
+  /** One request per file: Vercel caps a request body at 4.5 MB, so several files together could be refused. */
+  async function uploadOne(file: File): Promise<UploadResult> {
+    try {
+      const form = new FormData();
+      form.append("files", file);
+      const response = await fetch("/api/uploads", { method: "POST", body: form });
+      const body = (await response.json().catch(() => ({ error: `${response.status} ${response.statusText}`.trim() }))) as {
+        results?: UploadResult[];
+        error?: string;
+      };
+      return body.results?.[0] ?? { fileName: file.name, error: body.error ?? "Upload failed" };
+    } catch (error) {
+      return { fileName: file.name, error: error instanceof Error ? error.message : String(error) };
+    }
   }
 
   async function submit(text: string) {
@@ -146,24 +170,19 @@ export function ChatPanel({
     if (attached.length > 0) {
       // Upload first, exactly as the data panel does, then send the message with one line per file.
       setUploading(true);
+      const sent = attached;
       try {
-        const form = new FormData();
-        attached.forEach((f) => form.append("files", f));
-        const response = await fetch("/api/uploads", { method: "POST", body: form });
-        const body = (await response.json()) as { results?: UploadResult[]; error?: string };
-        if (!response.ok || !body.results) throw new Error(body.error ?? "Upload failed");
-        const ids = body.results.flatMap((r) => (r.uploadId ? [r.uploadId] : []));
-        const notes = body.results.map((r) => formatAttachmentNote({ fileName: r.fileName, summary: r.summary, notes: r.notes, error: r.error }));
+        const results = await Promise.all(sent.map(uploadOne));
+        const ids = results.flatMap((r) => (r.uploadId ? [r.uploadId] : []));
+        const notes = results.map((r) => formatAttachmentNote({ fileName: r.fileName, format: r.format, summary: r.summary, notes: r.notes, error: r.error }));
         message = [...notes, message].filter(Boolean).join("\n");
         if (ids.length > 0) {
           // The conversation is about what was just attached; "Use all data" in the scope bar widens it.
           nextScope = ids;
           onAttached?.(ids);
         }
-        setAttached([]);
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : String(error));
-        return;
+        // Only what was sent: a file dropped while these uploaded stays attached for the next message.
+        setAttached((current) => current.filter((f) => !sent.includes(f)));
       } finally {
         setUploading(false);
       }
@@ -275,7 +294,10 @@ export function ChatPanel({
           {attached.length > 0 && (
             <div className="flex flex-wrap gap-1.5 px-3 pt-3">
               {attached.map((f) => (
-                <span key={f.name} className="flex max-w-64 items-center gap-1.5 rounded-lg border bg-muted/40 py-1 pr-1 pl-2 text-xs">
+                <span
+                  key={`${f.name}-${f.size}-${f.lastModified}`}
+                  className="flex max-w-64 items-center gap-1.5 rounded-lg border bg-muted/40 py-1 pr-1 pl-2 text-xs"
+                >
                   <FileSpreadsheet className="size-3.5 shrink-0 text-emerald-700" />
                   <span className="truncate">{f.name}</span>
                   <button
@@ -369,13 +391,7 @@ export function ChatPanel({
 function questionBefore(messages: { role: string; parts: { type: string; text?: string }[] }[], i: number): string | undefined {
   for (let j = i - 1; j >= 0; j--) {
     const m = messages[j];
-    if (m?.role === "user")
-      return (
-        m.parts
-          .map((p) => p.text ?? "")
-          .join("")
-          .trim() || undefined
-      );
+    if (m?.role === "user") return questionText(m.parts.map((p) => p.text ?? "").join("")).trim() || undefined;
   }
   return undefined;
 }

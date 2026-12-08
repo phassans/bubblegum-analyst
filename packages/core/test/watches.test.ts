@@ -133,14 +133,22 @@ describe("review fixes", () => {
 
 describe("attachment lines", () => {
   it("round-trip between the chat message and the file card", async () => {
-    const { formatAttachmentNote, parseAttachmentNotes } = await import("../src/catalog/attachment-note");
-    const ok = formatAttachmentNote({ fileName: "Q4 Sales.xlsx", summary: "240 rows × 7 columns as table q4_sales [draft]", notes: ["Skipped 2 title rows."] });
+    const { formatAttachmentNote, parseAttachmentNotes, questionText } = await import("../src/catalog/attachment-note");
+    const ok = formatAttachmentNote({
+      fileName: "Q4: Sales.xlsx",
+      format: "generic",
+      summary: "Q4: Sales.xlsx: 240 rows [draft]",
+      notes: ["Skipped 2 title rows."],
+    });
+    const rr = formatAttachmentNote({ fileName: "mc.xlsx", format: "yardi_rent_roll", summary: "Maple Court rent roll as of 2026-11-30: 120 units" });
     const bad = formatAttachmentNote({ fileName: "notes.txt", error: "notes.txt: .txt files are not supported." });
-    const { attachments, rest } = parseAttachmentNotes(`${ok}\n${bad}\nWhat's total revenue?`);
+    const { attachments, rest } = parseAttachmentNotes(`${ok}\n${rr}\n${bad}\n[Could not read config: timeout]\nWhat's total revenue?`);
     expect(attachments).toEqual([
-      { fileName: "Q4 Sales.xlsx", summary: "240 rows × 7 columns as table q4_sales (draft)" },
+      { fileName: "Q4: Sales.xlsx", kind: "table", summary: "240 rows (draft)" },
+      { fileName: "mc.xlsx", kind: "rent roll", summary: "Maple Court rent roll as of 2026-11-30: 120 units" },
       { fileName: "notes.txt", error: "notes.txt: .txt files are not supported." },
     ]);
-    expect(rest).toBe("What's total revenue?");
+    expect(rest).toBe("[Could not read config: timeout]\nWhat's total revenue?");
+    expect(questionText(`${ok}\n${rr}`)).toBe("Q4: Sales.xlsx, mc.xlsx");
   });
 });
