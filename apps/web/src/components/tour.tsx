@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ArrowRight, Compass, Play, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -16,18 +16,20 @@ import { cn } from "@/lib/utils";
 export const TOUR_ASK = "bubblegum:ask";
 export const TOUR_ATTACH = "bubblegum:attach";
 
-type Action = { kind: "ask"; prompt: string } | { kind: "attach" } | { kind: "open"; href: string };
+type Action = { kind: "ask"; prompt: string } | { kind: "attach" } | { kind: "open"; href: string } | { kind: "call"; run: () => void };
 
-interface Step {
+export interface TourStep {
   /** The `data-tour` element to outline. */
   target: string;
   title: string;
   body: string;
-  action: Action;
-  actionLabel: string;
+  action?: Action;
+  actionLabel?: string;
+  /** Runs when the step is shown, e.g. to switch to the tab it describes. */
+  onEnter?: () => void;
 }
 
-const STEPS: Step[] = [
+export const WORKSPACE_STEPS: TourStep[] = [
   {
     target: "data",
     title: "Your data",
@@ -65,8 +67,6 @@ const STEPS: Step[] = [
   },
 ];
 
-const SEEN_KEY = "bubblegum-tour-seen";
-
 export function TourButton({ onClick }: { onClick: () => void }) {
   return (
     <Button variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-xs text-muted-foreground" onClick={onClick}>
@@ -76,26 +76,36 @@ export function TourButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** Whether to show the tour, opening it by itself the first time this browser sees the app. */
-export function useTour() {
+/** Whether to show a tour, opening it by itself the first time this browser sees the page. */
+export function useTour(name = "workspace") {
+  const key = name === "workspace" ? "bubblegum-tour-seen" : `bubblegum-tour-${name}-seen`;
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (window.localStorage.getItem(SEEN_KEY)) return;
+    if (window.localStorage.getItem(key)) return;
     const timer = window.setTimeout(() => setOpen(true), 600);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [key]);
   const close = () => {
-    window.localStorage.setItem(SEEN_KEY, "1");
+    window.localStorage.setItem(key, "1");
     setOpen(false);
   };
   return { open, show: () => setOpen(true), close };
 }
 
-export function TourPanel({ onClose }: { onClose: () => void }) {
+export function TourPanel({ onClose, steps = WORKSPACE_STEPS }: { onClose: () => void; steps?: TourStep[] }) {
   const [index, setIndex] = useState(0);
   const router = useRouter();
-  const step = STEPS[index]!;
-  const last = index === STEPS.length - 1;
+  const step = steps[index]!;
+  const last = index === steps.length - 1;
+
+  // Once per step shown (not on every re-render, so the user can still click around meanwhile).
+  const onEnter = useRef(step.onEnter);
+  useEffect(() => {
+    onEnter.current = step.onEnter;
+  });
+  useEffect(() => {
+    onEnter.current?.();
+  }, [index]);
 
   // Outline the part of the screen this step is about.
   useEffect(() => {
@@ -115,7 +125,9 @@ export function TourPanel({ onClose }: { onClose: () => void }) {
 
   function tryIt() {
     const action = step.action;
-    if (action.kind === "ask") window.dispatchEvent(new CustomEvent(TOUR_ASK, { detail: action.prompt }));
+    if (!action) return;
+    if (action.kind === "call") action.run();
+    else if (action.kind === "ask") window.dispatchEvent(new CustomEvent(TOUR_ASK, { detail: action.prompt }));
     else if (action.kind === "attach") window.dispatchEvent(new CustomEvent(TOUR_ATTACH));
     else {
       onClose();
@@ -135,7 +147,7 @@ export function TourPanel({ onClose }: { onClose: () => void }) {
         <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">{index + 1}</span>
         <p className="text-sm font-semibold">{step.title}</p>
         <span className="ml-auto text-xs text-muted-foreground">
-          {index + 1} of {STEPS.length}
+          {index + 1} of {steps.length}
         </span>
         <button type="button" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Close tour">
           <X className="size-3.5" />
@@ -143,10 +155,12 @@ export function TourPanel({ onClose }: { onClose: () => void }) {
       </div>
       <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{step.body}</p>
       <div className="mt-3 flex items-center gap-2">
-        <Button size="sm" className="h-8 gap-1.5" onClick={tryIt}>
-          <Play className="size-3" />
-          {step.actionLabel}
-        </Button>
+        {step.action && (
+          <Button size="sm" className="h-8 gap-1.5" onClick={tryIt}>
+            <Play className="size-3" />
+            {step.actionLabel}
+          </Button>
+        )}
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setIndex(index - 1)} disabled={index === 0} aria-label="Previous step">
             <ArrowLeft className="size-3.5" />
@@ -164,12 +178,15 @@ export function TourPanel({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <div className="mt-3 flex gap-1">
-        {STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <button
-            key={s.target}
+            key={i}
             type="button"
             onClick={() => setIndex(i)}
-            className={cn("h-1 flex-1 rounded-full transition-colors", i === index ? "bg-primary" : i < index ? "bg-primary/35" : "bg-muted hover:bg-muted-foreground/30")}
+            className={cn(
+              "h-1 flex-1 rounded-full transition-colors",
+              i === index ? "bg-primary" : i < index ? "bg-primary/35" : "bg-muted hover:bg-muted-foreground/30",
+            )}
             aria-label={`Step ${i + 1}: ${s.title}`}
           />
         ))}

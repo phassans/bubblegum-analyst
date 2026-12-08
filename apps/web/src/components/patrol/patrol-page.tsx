@@ -6,6 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppNav } from "@/components/app-nav";
+import { TourButton, TourPanel, useTour } from "@/components/tour";
+import { patrolSteps, WhatIsPatrolButton, WhatIsPatrolDialog } from "./patrol-guide";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePolling } from "@/hooks/use-polling";
@@ -29,6 +31,8 @@ export function PatrolPage() {
   const [tab, setTab] = useState<Tab>((["findings", "runs", "rules"] as const).find((t) => t === params.get("tab")) ?? "findings");
   const [selectedRun, setSelectedRun] = useState<string | null>(params.get("run"));
   const [starting, setStarting] = useState(false);
+  const [explainer, setExplainer] = useState(false);
+  const tour = useTour("patrol");
 
   const running = goals.data?.find((g) => g.kind === "patrol" && (g.status === "running" || g.status === "queued"));
   const lastPatrol = goals.data?.find((g) => g.kind === "patrol");
@@ -63,7 +67,9 @@ export function PatrolPage() {
     <div className="flex h-full flex-col bg-background">
       <header className="flex h-14 shrink-0 items-center gap-4 border-b px-4">
         <AppNav />
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-3" data-tour="patrol-run">
+          <WhatIsPatrolButton onClick={() => setExplainer(true)} />
+          <TourButton onClick={tour.show} />
           {lastPatrol && !running && <span className="hidden text-xs text-muted-foreground sm:inline">Last run {timeAgo(lastPatrol.createdAt)}</span>}
           <Button size="sm" onClick={() => void runPatrol()} disabled={starting || Boolean(running)}>
             {starting || running ? <Loader2 className="size-3.5 animate-spin" /> : <Radar className="size-3.5" />}
@@ -75,14 +81,17 @@ export function PatrolPage() {
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl px-6 py-6">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
+            <div data-tour="patrol-intro">
               <h1 className="text-2xl font-semibold tracking-tight">Patrol</h1>
               <Pipeline />
             </div>
             {auto.data && <AutoLine status={auto.data} />}
           </div>
 
-          <div className="mb-8 grid grid-cols-2 divide-y overflow-hidden rounded-xl border bg-card sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+          <div
+            data-tour="patrol-metrics"
+            className="mb-8 grid grid-cols-2 divide-y overflow-hidden rounded-xl border bg-card sm:divide-y-0 lg:grid-cols-4 lg:divide-x"
+          >
             <Metric
               label="At stake"
               value={findings.data ? (open.length > 0 ? money(open.reduce((s, f) => s + f.impactUsdPerYear, 0)) : "$0") : "…"}
@@ -94,16 +103,34 @@ export function PatrolPage() {
             <Metric
               label="Last run"
               value={!goals.data ? "…" : running ? "Running" : lastPatrol ? timeAgo(lastPatrol.createdAt) : "Never"}
-              detail={!goals.data ? "" : running ? "scanning the latest data…" : lastPatrol ? `${lastPatrol.status} · $${lastPatrol.costUsd.toFixed(2)} model spend` : "press Run patrol now"}
+              detail={
+                !goals.data
+                  ? ""
+                  : running
+                    ? "scanning the latest data…"
+                    : lastPatrol
+                      ? `${lastPatrol.status} · $${lastPatrol.costUsd.toFixed(2)} model spend`
+                      : "press Run patrol now"
+              }
             />
-            <Metric label="Rules on" value={activeRules === undefined ? "…" : `${activeRules} / ${rules.data!.rules.length}`} detail="vacancy, delinquency, rent, expenses" />
+            <Metric
+              label="Rules on"
+              value={activeRules === undefined ? "…" : `${activeRules} / ${rules.data!.rules.length}`}
+              detail="vacancy, delinquency, rent, expenses"
+            />
           </div>
 
-          <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-4">
+          <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-4" data-tour="patrol-tabs">
             <TabsList variant="line" className="w-full justify-start gap-4 border-b">
-              <TabsTrigger value="findings" className="flex-none px-1 pb-2.5">Findings{open.length > 0 && <Count n={open.length} />}</TabsTrigger>
-              <TabsTrigger value="runs" className="flex-none px-1 pb-2.5">Runs{goals.data && goals.data.length > 0 && <Count n={goals.data.length} />}</TabsTrigger>
-              <TabsTrigger value="rules" className="flex-none px-1 pb-2.5">Rules</TabsTrigger>
+              <TabsTrigger value="findings" className="flex-none px-1 pb-2.5">
+                Findings{open.length > 0 && <Count n={open.length} />}
+              </TabsTrigger>
+              <TabsTrigger value="runs" className="flex-none px-1 pb-2.5">
+                Runs{goals.data && goals.data.length > 0 && <Count n={goals.data.length} />}
+              </TabsTrigger>
+              <TabsTrigger value="rules" className="flex-none px-1 pb-2.5">
+                Rules
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="findings">
               <FindingsTab highlight={params.get("finding")} findings={findings.data} onChange={refreshAll} />
@@ -117,6 +144,8 @@ export function PatrolPage() {
           </Tabs>
         </div>
       </main>
+      <WhatIsPatrolDialog open={explainer} onOpenChange={setExplainer} onTour={tour.show} />
+      {tour.open && <TourPanel steps={patrolSteps(setTab, () => void runPatrol())} onClose={tour.close} />}
     </div>
   );
 }
@@ -136,7 +165,13 @@ function Metric({ label, value, unit, detail, accent = false }: { label: string;
 
 /** How a finding is made, in one line: code finds symptoms, AI explains and checks them, only what survives reaches you. */
 function Pipeline() {
-  const steps = ["Rules scan every upload", "Planner forms hypotheses", "Investigators test them in SQL", "Critic re-checks every number", "You get what's new and material"];
+  const steps = [
+    "Rules scan every upload",
+    "Planner forms hypotheses",
+    "Investigators test them in SQL",
+    "Critic re-checks every number",
+    "You get what's new and material",
+  ];
   return (
     <ol className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
       {steps.map((step, i) => (
