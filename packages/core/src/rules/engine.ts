@@ -64,15 +64,13 @@ export async function scanWithCoverage(ruleSet: RuleSet): Promise<{ signals: Sig
     if (!metric || !referencedTables(metric.sql).every((t) => tables.has(t))) continue;
     points.set(name, await computeMetric(metric.sql));
   }
+  // Only what a rule actually compared counts as checked: a series with no history (a lone upload) or
+  // no peers was not evaluated, so its silence says nothing.
   const checked: ScanCoverage = new Map();
-  for (const rule of enabled) {
-    for (const p of points.get(rule.metric) ?? []) {
-      const key = signalKey({ rule: rule.name, property: p.property, subject: p.subject });
-      const seen = checked.get(key);
-      if (!seen || p.period > seen.period) checked.set(key, { period: p.period, label: rule.label });
-    }
-  }
-  return { signals: enabled.flatMap((rule) => evaluateRule(rule, points.get(rule.metric) ?? [])), checked };
+  const signals = enabled.flatMap((rule) =>
+    evaluateRule(rule, points.get(rule.metric) ?? [], (p) => checked.set(signalKey({ rule: rule.name, property: p.property, subject: p.subject }), { period: p.period, label: rule.label })),
+  );
+  return { signals, checked };
 }
 
 async function computeMetric(sql: string): Promise<MetricPoint[]> {
@@ -91,8 +89,11 @@ function referencedTables(sql: string): string[] {
   return [...sql.matchAll(/\bFROM\s+([a-z_][a-z0-9_]*)/gi)].map((m) => m[1]!.toLowerCase());
 }
 
-/** Pure: one rule over a metric's points. Exported for tests. */
-export function evaluateRule(rule: Rule, points: MetricPoint[]): Signal[] {
+/**
+ * Pure: one rule over a metric's points. Exported for tests. `compared` is told of every point the rule
+ * actually compared (it had history or peers), fired or not: only those count as checked.
+ */
+export function evaluateRule(rule: Rule, points: MetricPoint[], compared?: (point: MetricPoint) => void): Signal[] {
   const series = groupBy(points, (p) => `${p.property}\u0000${p.subject}`);
   const signals: Signal[] = [];
 
@@ -102,6 +103,7 @@ export function evaluateRule(rule: Rule, points: MetricPoint[]): Signal[] {
     for (const current of latest) {
       const peers = latest.filter((p) => p.subject === current.subject && p.property !== current.property);
       if (peers.length === 0) continue;
+      compared?.(current);
       const baseline = average(peers.map((p) => p.value));
       const ratio = baseline === 0 ? Infinity : current.value / baseline;
       if (matches(rule.when.ratio, ratio) && matches(rule.when.value, current.value)) {
@@ -116,6 +118,7 @@ export function evaluateRule(rule: Rule, points: MetricPoint[]): Signal[] {
     const current = sorted.at(-1)!;
     const history = sorted.slice(0, -1);
     if (history.length === 0) continue;
+    compared?.(current);
     const baseline = rule.compare === "previous_version" ? history.at(-1)!.value : average(history.slice(-rule.window).map((p) => p.value));
     const changePoints = current.value - baseline;
     const changePct = baseline === 0 ? Infinity : (100 * changePoints) / Math.abs(baseline);

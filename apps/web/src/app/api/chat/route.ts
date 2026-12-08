@@ -30,7 +30,8 @@ export async function POST(request: Request) {
 
   const context = await webAgentContext(timezone);
   // A chat about a patrol finding (id finding-<uuid>, from the finding page) gets its brief from the server.
-  const finding = id.startsWith(FINDING_CHAT_PREFIX) ? await findingDetail(id.slice(FINDING_CHAT_PREFIX.length)).catch(() => null) : null;
+  // Not found (or a malformed id) is null; a database error fails the request rather than answering without context.
+  const finding = id.startsWith(FINDING_CHAT_PREFIX) ? await findingDetail(id.slice(FINDING_CHAT_PREFIX.length)) : null;
   const agent = createAnalystAgent({
     ...context,
     scope: focus ? { uploadIds: focus } : undefined,

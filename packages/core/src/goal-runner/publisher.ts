@@ -4,6 +4,7 @@ import { deliver, getDestination } from "../delivery";
 import { findingTitle, money, patrolCard, patrolSummary, patrolTitle, rankFindings } from "../goals/card";
 
 export { rankFindings };
+import { claimUnannounced } from "./resolver";
 import { isCancelled, recordEvent } from "./shared";
 
 /** At most this many findings per push; the rest wait for the next digest. */
@@ -15,7 +16,8 @@ export const MAX_FINDINGS_PER_PUSH = 3;
  */
 export async function publishFindings(goal: Goal, nothingNew = "No new material findings this cycle."): Promise<void> {
   if (await isCancelled(goal.id)) return;
-  // Earlier findings this run saw clear up (resolver): announced once, here.
+  // Earlier findings this run saw clear up (resolver), plus any a failed or cancelled run never announced: once, here.
+  await claimUnannounced(goal.id);
   const resolved = await db().select().from(findings).where(eq(findings.resolvedInGoalId, goal.id));
   // From the table, not the critic's return value: after a retry this is the one current row per problem.
   const approved = await db().select().from(findings).where(and(eq(findings.goalId, goal.id), eq(findings.verdict, "approved")));

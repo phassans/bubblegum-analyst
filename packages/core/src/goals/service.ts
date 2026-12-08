@@ -1,5 +1,5 @@
 import { WorkflowNotFoundError } from "@temporalio/client";
-import { and, desc, eq, gt, gte, inArray, isNotNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { env } from "../config";
 import { db, destinations, findings, goalEvents, goals, type Destination, type Finding, type Goal, type GoalEvent } from "../db";
 import { deliver, getDestination, teamsDestinations, webInbox } from "../delivery";
@@ -158,10 +158,17 @@ export const goalService = {
     return row;
   },
 
-  /** Open, Working on it, or Resolved (by the user). Reopening clears any resolution, including patrol's. */
+  /**
+   * Open, Working on it, or Resolved (by the user), for the whole problem: every row with this finding's
+   * fingerprint, so older rows of it cannot be resolved and announced later. Resolving what patrol already
+   * resolved keeps patrol's resolution; reopening clears any resolution.
+   */
   async setStatus(findingId: string, status: FindingStatus): Promise<Finding> {
+    const finding = await db().query.findings.findFirst({ where: eq(findings.id, findingId) });
+    if (!finding) throw new Error(`No finding with id ${findingId}`);
+    if (status === "resolved" && finding.status === "resolved") return finding;
     const resolved = status === "resolved";
-    const [row] = await db()
+    const rows = await db()
       .update(findings)
       .set({
         status,
@@ -170,10 +177,9 @@ export const goalService = {
         resolution: resolved ? "Marked resolved by you." : null,
         resolvedInGoalId: null,
       })
-      .where(eq(findings.id, findingId))
+      .where(and(eq(findings.fingerprint, finding.fingerprint), resolved ? ne(findings.status, "resolved") : sql`true`))
       .returning();
-    if (!row) throw new Error(`No finding with id ${findingId}`);
-    return row;
+    return rows.find((r) => r.id === findingId) ?? finding;
   },
 
   /**

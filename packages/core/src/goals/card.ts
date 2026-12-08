@@ -90,7 +90,10 @@ export function patrolCard(sent: Finding[], held: number, resolved: Finding[] = 
       ]),
     ],
   };
-  const footer = `${held > 0 ? `${held} smaller finding${held === 1 ? "" : "s"} held for the next digest. ` : ""}Press Ask, or just reply here, to dig into any of these.`;
+  const footer =
+    sent.length > 0
+      ? `${held > 0 ? `${held} smaller finding${held === 1 ? "" : "s"} held for the next digest. ` : ""}Press Ask, or just reply here, to dig into any of these.`
+      : "Reply here to ask about any of these.";
   return {
     type: "AdaptiveCard",
     $schema: "http://adaptivecards.io/schemas/adaptive-card.json",

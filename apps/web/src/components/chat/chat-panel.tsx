@@ -67,13 +67,26 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
     onInitialPromptSent?.();
   }, [initialPrompt, sendMessage, scope, onInitialPromptSent]);
 
-  // Requests from the page wait until the current answer is done, then go out exactly once each.
+  // Requests from the page queue up (several quick clicks are all kept), and go out one at a time,
+  // each once the previous answer is done.
   const lastRequest = useRef(0);
+  const sending = useRef(false);
+  const [queued, setQueued] = useState<string[]>([]);
   useEffect(() => {
-    if (!request || request.n === lastRequest.current || busy) return;
+    if (!request || request.n === lastRequest.current) return;
     lastRequest.current = request.n;
-    void sendMessage({ text: request.text }, { body: scopeToRequest(scope) });
-  }, [request, busy, sendMessage, scope]);
+    setQueued((q) => [...q, request.text]);
+  }, [request]);
+  useEffect(() => {
+    if (busy || sending.current || queued.length === 0) return;
+    const [next, ...rest] = queued;
+    sending.current = true;
+    setQueued(rest);
+    void sendMessage({ text: next! }, { body: scopeToRequest(scope) }).finally(() => {
+      sending.current = false;
+      setQueued((q) => [...q]);
+    });
+  }, [busy, queued, sendMessage, scope]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });

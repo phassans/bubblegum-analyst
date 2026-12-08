@@ -21,6 +21,8 @@ export interface FindingDetail {
  * hypothesis, the investigator's evidence and SQL, the critic's verdict, and the problem's history.
  */
 export async function findingDetail(id: string): Promise<FindingDetail | null> {
+  // A truncated or malformed link is "not found", not a Postgres error.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
   const finding = await db().query.findings.findFirst({ where: eq(findings.id, id) });
   if (!finding) return null;
   const [run, events, history] = await Promise.all([

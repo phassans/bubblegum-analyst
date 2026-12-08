@@ -232,3 +232,19 @@ describe("resolution", () => {
     expect(texts(patrolCard([finding({ id: "a" })], 0, resolved))).toContain("Patrol: 1 finding to review, 1 resolved");
   });
 });
+
+describe("scan coverage", () => {
+  it("counts a series as checked only when the rule actually compared it", () => {
+    const compared: string[] = [];
+    evaluateRule(rule("vacancy_increase"), [point("Maple Court", "2026-11-30", 9.2), point("Pine Terrace", "2026-10-31", 4.2), point("Pine Terrace", "2026-11-30", 4.3)], (p) =>
+      compared.push(p.property),
+    );
+    // Maple Court has a single period (no history): not evaluated, so its silence is not a resolution.
+    expect(compared).toEqual(["Pine Terrace"]);
+  });
+
+  it("a card that only reports resolutions does not tell the user to press Ask", () => {
+    const card = JSON.stringify(patrolCard([], 0, [finding({ id: "r", status: "resolved", resolution: "Back within the rule." })]));
+    expect(card).not.toContain("Press Ask");
+  });
+});
