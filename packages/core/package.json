@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./goals/brief": "./src/goals/brief.ts",
     "./*": "./src/*/index.ts"
   },
   "scripts": {

@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { env } from "../config";
 import { db, findings, type Finding } from "../db";
+import { parseFindingBody } from "./brief";
 import type { FindingFeedback } from "./types";
 
 /** Button action id for "Ask": the bot starts a conversation about the finding (value: finding id). */
@@ -19,8 +20,8 @@ export function rankFindings(approved: Finding[]): Finding[] {
 
 export const money = (usd: number) => (usd >= 1000 ? `$${(usd / 1000).toFixed(usd >= 100_000 ? 0 : 1)}k` : `$${Math.round(usd)}`);
 
-/** "Maple Court: 6 units vacant…", without repeating the property when the headline already starts with it. */
-export const findingTitle = (f: Finding) => (f.headline.toLowerCase().startsWith(f.property.toLowerCase()) ? f.headline : `${f.property}: ${f.headline}`);
+/** "Maple Court: 6 units vacant…", without repeating the property when the headline already names it. */
+export const findingTitle = (f: Finding) => (f.headline.toLowerCase().includes(f.property.toLowerCase()) ? f.headline : `${f.property}: ${f.headline}`);
 
 export const patrolTitle = (sent: number, resolved: number) =>
   sent > 0
@@ -72,7 +73,7 @@ export function patrolCard(sent: Finding[], held: number, resolved: Finding[] = 
       items: [
         { type: "TextBlock", text: `${i + 1}. ${findingTitle(f)}`, weight: "Bolder", wrap: true },
         { type: "TextBlock", text: `~${money(f.impactUsdPerYear)}/yr · ${f.confidence} confidence · checked by the critic`, isSubtle: true, spacing: "None", wrap: true },
-        { type: "TextBlock", text: f.body, wrap: true },
+        ...briefBlocks(f.body),
         ...(f.feedback ? [{ type: "TextBlock", text: FEEDBACK_DONE[f.feedback], isSubtle: true, wrap: true }] : []),
         { type: "ActionSet", actions },
       ],
@@ -107,6 +108,17 @@ export function patrolCard(sent: Finding[], held: number, resolved: Finding[] = 
       { type: "TextBlock", text: footer, isSubtle: true, separator: true, wrap: true },
     ],
   };
+}
+
+/** On the card, just the three plain lines (the evidence is one tap away on Show me); older findings show their body. */
+function briefBlocks(body: string): Record<string, unknown>[] {
+  const brief = parseFindingBody(body);
+  if (!brief) return [{ type: "TextBlock", text: body, wrap: true }];
+  return [
+    { type: "TextBlock", text: brief.happening, wrap: true },
+    { type: "TextBlock", text: brief.matters, wrap: true, spacing: "Small" },
+    { type: "TextBlock", text: `**What to do:** ${brief.action}`, wrap: true, spacing: "Small" },
+  ];
 }
 
 /** The card for a run as it stands now (after feedback), for re-rendering on a button click. */

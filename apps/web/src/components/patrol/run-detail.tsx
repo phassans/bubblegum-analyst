@@ -15,6 +15,7 @@ import type { FindingJson, GoalJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DeliveryBadge } from "@/components/activity/delivery-badge";
 import { StatusBadge } from "./run-card";
+import { FindingBriefView } from "./finding-brief";
 import { FindingStatusBadge } from "./finding-status";
 
 /** One patrol cycle or task, role by role: what each agent did, what the critic decided, what went out. */
@@ -273,14 +274,14 @@ export function FindingCard({ finding, onChange, source }: { finding: FindingJso
         <VerdictBadge verdict={finding.verdict} />
         {finding.verdict === "approved" && <FindingStatusBadge status={finding.status} />}
         <p className="min-w-0 flex-1 text-sm font-medium">
-          {finding.headline.toLowerCase().startsWith(finding.property.toLowerCase()) ? finding.headline : `${finding.property}: ${finding.headline}`}
+          {finding.headline.toLowerCase().includes(finding.property.toLowerCase()) ? finding.headline : `${finding.property}: ${finding.headline}`}
         </p>
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{money(finding.impactUsdPerYear)}/yr</span>
       </div>
       {source && <p className="mt-1 text-[11px] text-muted-foreground">{source}</p>}
       {finding.verdict === "approved" ? (
         <div className="mt-2 text-xs">
-          <Markdown>{finding.body}</Markdown>
+          <FindingBriefView body={finding.body} compact />
         </div>
       ) : (
         finding.verdictReason && <p className="mt-1 text-xs text-muted-foreground">{finding.verdictReason}</p>

@@ -2,6 +2,7 @@ import { isStepCount, NoOutputGeneratedError, Output, ToolLoopAgent } from "ai";
 import { z } from "zod";
 import { env } from "../config";
 import { db, findings, type Finding, type Goal } from "../db";
+import { composeFindingBody, FindingBriefSchema, PLAIN_HEADLINE } from "../goals/brief";
 import { fingerprintOf, type FindingVerdict, type Investigation } from "../goals/types";
 import { analysisTools, budgetStop, DEFINITIONS, overBudget, recordEvent } from "./shared";
 
@@ -14,12 +15,8 @@ const NOVELTY_DAYS = 30;
 const VerdictSchema = z.object({
   verdict: z.enum(["approved", "rejected"]),
   reason: z.string().describe("One or two sentences: what you recalculated and what you found"),
-  headline: z
-    .string()
-    .describe("At most 15 words with the key number, claiming no more than the numbers prove, e.g. '6 floor-1 2BRs vacant 46-61 days after pre-leases fell through'"),
-  body: z
-    .string()
-    .describe("Markdown for a busy asset manager reading on a phone: at most 4 short bullets of evidence (under 90 words total), then a line starting 'Next step:'. No headings."),
+  headline: z.string().describe(PLAIN_HEADLINE),
+  brief: FindingBriefSchema.describe("How the finding reads for a busy asset manager: three plain lines first, evidence after"),
   impactUsdPerYear: z
     .number()
     .describe("The annual impact you can stand behind: annualise only what recurs (lost rent continues; a one-time spike counts once)"),
@@ -80,7 +77,8 @@ ${investigation.evidence}
 Investigator's SQL:
 ${investigation.sql.slice(-4).join("\n---\n")}`,
   });
-  const { verdict, reason, headline, body, impactUsdPerYear } = result.output;
+  const { verdict, reason, headline, brief, impactUsdPerYear } = result.output;
+  const body = composeFindingBody(brief);
   const corrected = { ...investigation, impactUsdPerYear };
   // Materiality and novelty again on the critic's figure: the investigator's may have been missing or overclaimed,
   // and an overclaim must not make a repeat look like news.

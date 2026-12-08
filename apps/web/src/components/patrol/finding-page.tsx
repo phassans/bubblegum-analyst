@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppNav } from "@/components/app-nav";
 import { ChatPanel } from "@/components/chat/chat-panel";
+import { FindingBriefView } from "./finding-brief";
 import { StatusControl } from "./finding-status";
 import { Markdown } from "@/components/chat/markdown";
 import { ResultTable } from "@/components/chat/result-table";
@@ -142,11 +143,11 @@ function Case({ detail, onChange, onAsk }: { detail: FindingDetailJson; onChange
         )}
       </section>
 
-      {finding.status !== "resolved" && <NextSteps title={detail.title} property={finding.property} onAsk={onAsk} />}
-
-      <section className="rounded-xl border bg-card p-5 text-sm">
-        <Markdown>{finding.body}</Markdown>
+      <section className="rounded-xl border bg-card p-5">
+        <FindingBriefView body={finding.body} />
       </section>
+
+      {finding.status !== "resolved" && <NextSteps title={detail.title} property={finding.property} onAsk={onAsk} />}
 
       <section>
         <h2 className="mb-3 text-sm font-semibold">How patrol found it</h2>

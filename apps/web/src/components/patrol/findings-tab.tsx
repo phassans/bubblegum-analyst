@@ -47,7 +47,7 @@ const KIND: Record<FindingJson["kind"], { label: string; icon: LucideIcon }> = {
 
 const dismissed = (f: FindingJson) => f.status !== "resolved" && (f.feedback === "not_useful" || f.feedback === "snoozed");
 const viewOf = (f: FindingJson): View => (f.status === "resolved" ? "resolved" : dismissed(f) ? "dismissed" : f.status === "in_progress" ? "in_progress" : "open");
-const titleOf = (f: FindingJson) => (f.headline.toLowerCase().startsWith(f.property.toLowerCase()) ? f.headline : `${f.property}: ${f.headline}`);
+const titleOf = (f: FindingJson) => (f.headline.toLowerCase().includes(f.property.toLowerCase()) ? f.headline : `${f.property}: ${f.headline}`);
 
 /** Findings as a scannable list: one row each, largest first; the row opens the finding page, ⋯ acts on it. */
 export function FindingsTab({

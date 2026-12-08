@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Finding } from "../src/db";
 import { clearedResolution, codeChecks, dedupeWithinRun, fingerprintOf, rankFindings } from "../src/goal-runner";
 import { evaluateRule, loadDefaultRuleSet, type MetricPoint } from "../src/rules";
-import { parseFeedbackValue, patrolCard, type Investigation } from "../src/goals";
+import { composeFindingBody, parseFeedbackValue, parseFindingBody, patrolCard, type Investigation } from "../src/goals";
 
 const rules = loadDefaultRuleSet();
 const rule = (name: string) => rules.rules.find((r) => r.name === name)!;
@@ -246,5 +246,29 @@ describe("scan coverage", () => {
   it("a card that only reports resolutions does not tell the user to press Ask", () => {
     const card = JSON.stringify(patrolCard([], 0, [finding({ id: "r", status: "resolved", resolution: "Back within the rule." })]));
     expect(card).not.toContain("Press Ask");
+  });
+});
+
+describe("finding brief", () => {
+  const brief = {
+    happening: "Six Maple Court apartments have been empty for about two months.",
+    matters: "That is about $8,700 a month in lost rent.",
+    action: "Ask the manager why the tenants didn't move in.",
+    evidence: ["Units 101, 104, 108, 110, 112, 115 vacant 46-61 days.", "The data can't show why."],
+  };
+
+  it("round-trips through the stored markdown body", () => {
+    expect(parseFindingBody(composeFindingBody(brief))).toEqual(brief);
+  });
+
+  it("leaves bodies written before the format alone", () => {
+    expect(parseFindingBody("- Vacancy was 5 of 120 units.\n\nNext step: ask the manager.")).toBeNull();
+  });
+
+  it("puts only the three plain lines on the Teams card", () => {
+    const card = JSON.stringify(patrolCard([finding({ id: "a", body: composeFindingBody(brief) })], 0));
+    expect(card).toContain("about two months");
+    expect(card).toContain("What to do:");
+    expect(card).not.toContain("46-61 days");
   });
 });
