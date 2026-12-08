@@ -1,5 +1,5 @@
 import "server-only";
-import { createAnalystAgent } from "@bubblegum/core/agent";
+import { createAnalystAgent, type AgentContext } from "@bubblegum/core/agent";
 import { uploadSpreadsheet } from "@bubblegum/core/catalog";
 import { env } from "@bubblegum/core/config";
 import { upsertDestination } from "@bubblegum/core/delivery";
@@ -39,7 +39,7 @@ function registerHandlers(bot: TeamsBot): TeamsBot {
         return;
       }
       const prompt = `Tell me about the patrol finding "${detail.title}" (finding id ${id}): what is behind it, and what should I do next? Keep it short and offer a few follow-up questions.`;
-      await answer(thread, event.user.fullName, prompt, { id, brief: findingBrief(detail) });
+      await answer(thread, event.user.fullName, prompt, { id, brief: findingBrief(detail), property: detail.finding.property });
     } catch (error) {
       console.error("Patrol card Ask failed", { findingId: id, error });
       await thread.post(`Sorry, I couldn't open that finding. It is on the Patrol page: ${findingUrl(id)}`).catch(() => {});
@@ -76,7 +76,7 @@ function registerHandlers(bot: TeamsBot): TeamsBot {
 }
 
 /** One analyst turn in a Teams chat: the same agent as the web, with this conversation's memory. */
-async function answer(thread: Thread, author: string | undefined, text: string, finding?: { id: string; brief: string }) {
+async function answer(thread: Thread, author: string | undefined, text: string, finding?: AgentContext["finding"]) {
   const destination = await upsertDestination("teams", thread.channelId, author || "Teams user");
   const state = (await thread.state) as ConversationState | null;
   const agent = createAnalystAgent({

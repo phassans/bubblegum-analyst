@@ -10,5 +10,5 @@ export interface AgentContext {
   /** Restricts questions to selected uploads; schedules always use all current data. */
   scope?: DataScope;
   /** This conversation is about one patrol finding: its brief (evidence, SQL, verdict) is in the instructions. */
-  finding?: { id: string; brief: string };
+  finding?: { id: string; brief: string; property?: string };
 }

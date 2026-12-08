@@ -29,11 +29,13 @@ interface ChatPanelProps {
   initialPrompt?: string;
   /** Called once the initial prompt is sent, so the parent can forget it. */
   onInitialPromptSent?: () => void;
+  /** A request from the page around the chat (e.g. a Next steps button); sent once per `n`, when the chat is free. */
+  request?: { text: string; n: number };
   /** Docked beside other content (the finding page): a title instead of scope and New chat, and its own starters. */
-  docked?: { title: ReactNode; intro: string; suggestions: string[] };
+  docked?: { title: ReactNode; intro: string; suggestions: string[]; placeholder?: string };
 }
 
-export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, fileCount, onResetScope, onTurnFinished, initialPrompt, onInitialPromptSent, docked }: ChatPanelProps) {
+export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, fileCount, onResetScope, onTurnFinished, initialPrompt, onInitialPromptSent, docked, request }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const [transport] = useState(
@@ -64,6 +66,14 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
     void sendMessage({ text: initialPrompt }, { body: scopeToRequest(scope) });
     onInitialPromptSent?.();
   }, [initialPrompt, sendMessage, scope, onInitialPromptSent]);
+
+  // Requests from the page wait until the current answer is done, then go out exactly once each.
+  const lastRequest = useRef(0);
+  useEffect(() => {
+    if (!request || request.n === lastRequest.current || busy) return;
+    lastRequest.current = request.n;
+    void sendMessage({ text: request.text }, { body: scopeToRequest(scope) });
+  }, [request, busy, sendMessage, scope]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -160,7 +170,7 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
                 submit(input);
               }
             }}
-            placeholder={docked ? "Ask about this finding…" : noFiles ? "Select at least one file on the left" : "Ask about your data, or “every Monday at 9am send me…”"}
+            placeholder={docked ? (docked.placeholder ?? "Ask about this finding…") : noFiles ? "Select at least one file on the left" : "Ask about your data, or “every Monday at 9am send me…”"}
             disabled={noFiles}
             className="max-h-48 min-h-[52px] resize-none border-0 bg-transparent py-3.5 pr-14 shadow-none focus-visible:ring-0"
           />

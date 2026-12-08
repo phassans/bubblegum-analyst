@@ -1,7 +1,7 @@
 "use client";
 
 import type { UIMessage } from "ai";
-import { ArrowLeft, CheckCircle2, ChevronRight, Gavel, Lightbulb, Loader2, MessagesSquare, ScanSearch, Search, ThumbsDown, ThumbsUp } from "lucide-react";
+import { AlarmClock, ArrowLeft, Bell, CheckCircle2, FileText, Mail, ChevronRight, Gavel, Lightbulb, Loader2, MessagesSquare, ScanSearch, Search, ThumbsDown, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -17,11 +17,10 @@ import { money } from "@/lib/goals";
 import type { FindingDetailJson, FindingJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const SUGGESTIONS = [
-  "Which units or lines are behind this, and since when?",
-  "What is fixing this worth, and what would it take?",
-  "Is any other property showing the same pattern?",
-  "Alert me when this changes",
+const suggestionsFor = (property: string) => [
+  `Which units or lines at ${property} are behind this, and since when?`,
+  `What is fixing this worth for ${property}, and what would it take?`,
+  `Is any property other than ${property} showing the same pattern?`,
 ];
 
 /**
@@ -33,6 +32,8 @@ export function FindingPage({ id }: { id: string }) {
   const detail = usePolling<FindingDetailJson>(`/api/patrol/findings/${id}`, 60_000);
   const chatId = `finding-${id}`;
   const [initialMessages, setInitialMessages] = useState<UIMessage[] | null>(null);
+  const [request, setRequest] = useState<{ text: string; n: number } | undefined>();
+  const ask = (text: string) => setRequest((r) => ({ text, n: (r?.n ?? 0) + 1 }));
 
   useEffect(() => {
     void fetch(`/api/chats/${chatId}`)
@@ -59,12 +60,12 @@ export function FindingPage({ id }: { id: string }) {
               <Loader2 className="size-4 animate-spin" /> Loading the finding…
             </p>
           ) : (
-            <Case detail={detail.data} onChange={() => void detail.refresh()} />
+            <Case detail={detail.data} onChange={() => void detail.refresh()} onAsk={ask} />
           )}
         </main>
 
         <aside className="hidden min-h-0 border-l bg-muted/20 lg:block">
-          {initialMessages === null ? (
+          {initialMessages === null || !detail.data ? (
             <p className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" /> Loading the conversation…
             </p>
@@ -78,14 +79,22 @@ export function FindingPage({ id }: { id: string }) {
               onNewChat={() => {}}
               onResetScope={() => {}}
               onTurnFinished={() => void detail.refresh()}
+              request={request}
               docked={{
                 title: (
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    <MessagesSquare className="size-4 text-primary" /> Ask about this finding
+                  <span className="flex min-w-0 items-center gap-2">
+                    <MessagesSquare className="size-4 shrink-0 text-primary" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">Discussing {detail.data.finding.property}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground" title={detail.data.title}>
+                        {detail.data.title}
+                      </span>
+                    </span>
                   </span>
                 ),
-                intro: "The analyst has this finding's evidence and SQL. Ask a follow-up; the conversation is saved here and in your chat history.",
-                suggestions: SUGGESTIONS,
+                intro: `The analyst knows this ${detail.data.finding.property} finding: what patrol saw, its evidence and its SQL. Questions are about ${detail.data.finding.property} unless you name another property. The conversation is saved here and in your chat history.`,
+                suggestions: suggestionsFor(detail.data.finding.property),
+                placeholder: `Ask about ${detail.data.finding.property}…`,
               }}
             />
           )}
@@ -95,7 +104,7 @@ export function FindingPage({ id }: { id: string }) {
   );
 }
 
-function Case({ detail, onChange }: { detail: FindingDetailJson; onChange: () => void }) {
+function Case({ detail, onChange, onAsk }: { detail: FindingDetailJson; onChange: () => void; onAsk: (text: string) => void }) {
   const { finding, run, signals, hypothesis, investigation, history } = detail;
   return (
     <div className="mx-auto max-w-3xl space-y-8 px-6 py-6">
@@ -118,6 +127,8 @@ function Case({ detail, onChange }: { detail: FindingDetailJson; onChange: () =>
         </div>
         <Feedback finding={finding} onChange={onChange} />
       </section>
+
+      <NextSteps title={detail.title} property={finding.property} onAsk={onAsk} />
 
       <section className="rounded-xl border bg-card p-5 text-sm">
         <Markdown>{finding.body}</Markdown>
@@ -180,6 +191,61 @@ function Case({ detail, onChange }: { detail: FindingDetailJson; onChange: () =>
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * What to do about a finding. Each button puts a prepared request into the docked chat: the analyst
+ * drafts it and, for anything that sends or schedules, asks before acting (its confirm-first rules).
+ */
+function NextSteps({ title, property, onAsk }: { title: string; property: string; onAsk: (text: string) => void }) {
+  const steps: { icon: ReactNode; label: string; hint: string; prompt: string }[] = [
+    {
+      icon: <Mail className="size-3.5" />,
+      label: "Ask the property manager",
+      hint: "A short note you can send by email or Teams",
+      prompt: `Draft a short note to the ${property} property manager about this finding: what we see (the key numbers and the units or lines involved), what we need them to check or do, and by when. Under 120 words, plain and polite. Reply with only the note, no preamble, so I can send it as is with the Send menu under it.`,
+    },
+    {
+      icon: <Bell className="size-3.5" />,
+      label: "Watch it",
+      hint: "An alert when this gets better or worse",
+      prompt: `Set up an alert that tells me when this problem is resolved or gets worse: pick the metric and threshold from the finding, test the SQL, and show me what it will check, when and where before creating it.`,
+    },
+    {
+      icon: <AlarmClock className="size-3.5" />,
+      label: "Remind me",
+      hint: "A follow-up in 3 days",
+      prompt: `Remind me in 3 days at 9am to follow up on "${title}". Say in one line what I should check then, and create the reminder.`,
+    },
+    {
+      icon: <FileText className="size-3.5" />,
+      label: "Deep dive",
+      hint: "A fuller report in a few minutes",
+      prompt: `Propose a deeper report on this finding at ${property}: the plan in a few bullets, where it will be delivered, and ask me to confirm before starting it.`,
+    },
+  ];
+  return (
+    <section className="hidden lg:block">
+      <h2 className="mb-2 text-sm font-semibold">Next steps</h2>
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+        {steps.map((step) => (
+          <button
+            key={step.label}
+            type="button"
+            onClick={() => onAsk(step.prompt)}
+            className="group rounded-lg border bg-card px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+          >
+            <span className="flex items-center gap-1.5 text-sm font-medium">
+              <span className="text-primary">{step.icon}</span>
+              {step.label}
+            </span>
+            <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{step.hint}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted-foreground">The analyst drafts it in the chat; nothing is sent or scheduled until you confirm.</p>
+    </section>
   );
 }
 

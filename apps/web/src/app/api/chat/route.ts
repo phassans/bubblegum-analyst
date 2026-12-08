@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   const agent = createAnalystAgent({
     ...context,
     scope: focus ? { uploadIds: focus } : undefined,
-    finding: finding ? { id: finding.finding.id, brief: findingBrief(finding) } : undefined,
+    finding: finding ? { id: finding.finding.id, brief: findingBrief(finding), property: finding.finding.property } : undefined,
   });
 
   const history = await chatStore.messages(id);
