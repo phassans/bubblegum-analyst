@@ -8,7 +8,7 @@ import { appendTurn, historyOf, teamsBot, type ConversationState, type TeamsBot 
 import type { ModelMessage } from "ai";
 import type { Message, Thread } from "chat";
 
-const SPREADSHEET = /\.(xlsx|xls|csv|tsv)$/i;
+const SPREADSHEET = /\.(xlsx|xlsm|xls|ods|csv|tsv)$/i;
 
 /**
  * Teams behaviour: every DM goes to the same analyst agent as the web chat.

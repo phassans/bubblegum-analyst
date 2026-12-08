@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -247,6 +248,13 @@ describe("rejecting files that are not spreadsheets", () => {
 
   it("refuses unsupported extensions", () => {
     expect(() => ingestFile({ fileName: "notes.txt", bytes: bytes("hello") })).toThrow(/not supported/);
+  });
+
+  it("reads OpenDocument (.ods) spreadsheets", () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["City", "Population"], ["Austin", 979882], ["Denver", 715522]]), "Cities");
+    const result = ingestFile({ fileName: "cities.ods", bytes: new Uint8Array(XLSX.write(wb, { type: "buffer", bookType: "ods" })) });
+    expect(result.partitions[0]?.rows).toHaveLength(2);
   });
 
   it("refuses random bytes named .xlsx", () => {
