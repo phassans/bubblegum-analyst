@@ -24,7 +24,7 @@ export function RunsTab({
   const selected = goals.find((g) => g.id === selectedId) ?? goals[0]!;
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
-      <ul className="space-y-2 lg:sticky lg:top-0">
+      <ul className="divide-y overflow-hidden rounded-xl border bg-card lg:sticky lg:top-0">
         {goals.map((g) => (
           <RunCard key={g.id} goal={g} selected={g.id === selected.id} onOpen={() => onSelect(g.id)} />
         ))}

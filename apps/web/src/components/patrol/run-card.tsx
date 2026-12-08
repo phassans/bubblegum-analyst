@@ -7,60 +7,54 @@ import { money, stageOf } from "@/lib/goals";
 import { GOAL_KINDS } from "@/lib/schedule-kinds";
 import type { GoalJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { DeliveryBadge } from "@/components/activity/delivery-badge";
 
+/** One run as a compact row in the runs list: what it was, where it got to, what it found. */
 export function RunCard({ goal, onOpen, selected = false }: { goal: GoalJson; onOpen: () => void; selected?: boolean }) {
   const kind = GOAL_KINDS[goal.kind];
   const Icon = kind.icon;
-  const live = goal.status === "running" || goal.status === "queued";
   const approved = goal.findings.filter((f) => f.verdict === "approved");
   const impact = approved.reduce((sum, f) => sum + f.impactUsdPerYear, 0);
+  const dot = {
+    running: "bg-primary animate-pulse",
+    queued: "bg-primary animate-pulse",
+    completed: "bg-emerald-500",
+    failed: "bg-destructive",
+    cancelled: "bg-muted-foreground/40",
+  }[goal.status];
   return (
     <li>
       <button
         type="button"
         onClick={onOpen}
-        className={cn(
-          "w-full rounded-lg border bg-card p-3 text-left transition-colors hover:bg-accent/50",
-          !live && goal.status !== "completed" && "bg-muted/40",
-          selected && "border-primary/50 bg-primary/5 ring-1 ring-primary/20 hover:bg-primary/5",
-        )}
+        aria-current={selected ? "true" : undefined}
+        className={cn("relative flex w-full items-start gap-3 px-3.5 py-3 text-left transition-colors hover:bg-muted/50", selected && "bg-primary/5 hover:bg-primary/5")}
       >
-        <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Icon className="size-3.5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
-              <p className="truncate text-sm font-medium">{goal.title}</p>
-              <StatusBadge status={goal.status} />
-            </div>
-            <p className={cn("mt-0.5 line-clamp-2 text-xs", goal.status === "failed" ? "text-destructive" : "text-muted-foreground")}>
-              {stageOf(goal)}
-            </p>
-            <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground/80">
-              <span className="shrink-0">{kind.label}</span>
-              <span aria-hidden>·</span>
-              <span className="shrink-0">{timeAgo(goal.createdAt)}</span>
-              {goal.costUsd > 0 && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span className="shrink-0 tabular-nums">${goal.costUsd.toFixed(2)}</span>
-                </>
-              )}
-              {approved.length > 0 && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span className="shrink-0 font-medium text-foreground">
-                    {approved.length} finding{approved.length === 1 ? "" : "s"} · {money(impact)}/yr
-                  </span>
-                </>
-              )}
-            </div>
-            <div className="mt-1">
-              <DeliveryBadge delivery={goal.delivery} />
-            </div>
+        {selected && <span className="absolute inset-y-0 left-0 w-0.5 bg-primary" aria-hidden />}
+        <span className={cn("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-background", selected ? "text-primary" : "text-muted-foreground")}>
+          <Icon className="size-3.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className={cn("truncate text-sm", selected ? "font-semibold" : "font-medium")}>{goal.title}</p>
+            <span className={cn("ml-auto size-2 shrink-0 rounded-full", dot)} title={goal.status} />
           </div>
+          <p className={cn("mt-0.5 truncate text-xs", goal.status === "failed" ? "text-destructive" : "text-muted-foreground")}>{stageOf(goal)}</p>
+          <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
+            <span>{kind.label}</span>
+            <span aria-hidden>·</span>
+            <span>{timeAgo(goal.createdAt)}</span>
+            {goal.costUsd > 0 && (
+              <>
+                <span aria-hidden>·</span>
+                <span className="tabular-nums">${goal.costUsd.toFixed(2)}</span>
+              </>
+            )}
+            {approved.length > 0 && (
+              <span className="ml-auto shrink-0 font-medium tabular-nums text-foreground">
+                {approved.length} · {money(impact)}/yr
+              </span>
+            )}
+          </p>
         </div>
       </button>
     </li>
