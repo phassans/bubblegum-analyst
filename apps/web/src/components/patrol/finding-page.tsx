@@ -56,7 +56,7 @@ export function FindingPage({ id }: { id: string }) {
             <p className="p-8 text-sm text-muted-foreground">This finding could not be found.</p>
           ) : !detail.data ? (
             <p className="flex items-center gap-2 p-8 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> Loading the finding and re-running its queries…
+              <Loader2 className="size-4 animate-spin" /> Loading the finding…
             </p>
           ) : (
             <Case detail={detail.data} onChange={() => void detail.refresh()} />
@@ -96,7 +96,7 @@ export function FindingPage({ id }: { id: string }) {
 }
 
 function Case({ detail, onChange }: { detail: FindingDetailJson; onChange: () => void }) {
-  const { finding, run, signals, hypothesis, investigation, queries, history } = detail;
+  const { finding, run, signals, hypothesis, investigation, history } = detail;
   return (
     <div className="mx-auto max-w-3xl space-y-8 px-6 py-6">
       <section className="space-y-3">
@@ -146,16 +146,11 @@ function Case({ detail, onChange }: { detail: FindingDetailJson; onChange: () =>
             </Step>
           )}
           {investigation && (
-            <Step icon={<Search className="size-3.5" />} title="An investigator checked it" note={`AI, ${investigation.sql.length} SQL quer${investigation.sql.length === 1 ? "y" : "ies"}`}>
-              <Collapsible>
-                <CollapsibleTrigger className="group flex items-center gap-1 text-xs text-primary">
-                  <ChevronRight className="size-3 transition-transform group-data-[state=open]:rotate-90" /> Investigator&apos;s notes
-                </CollapsibleTrigger>
-                <CollapsibleContent className="mt-2 text-xs">
-                  <Markdown>{investigation.evidence}</Markdown>
-                </CollapsibleContent>
-              </Collapsible>
-            </Step>
+            <Step
+              icon={<Search className="size-3.5" />}
+              title="An investigator checked it"
+              note={`AI, with ${investigation.sql.length} quer${investigation.sql.length === 1 ? "y" : "ies"} over your data`}
+            />
           )}
           <Step icon={<Gavel className="size-3.5" />} title={`The critic ${finding.verdict === "approved" ? "approved it" : finding.verdict}`} note="AI skeptic: recalculates, looks for innocent explanations">
             {finding.verdictReason && <p className="text-xs">{finding.verdictReason}</p>}
@@ -163,32 +158,7 @@ function Case({ detail, onChange }: { detail: FindingDetailJson; onChange: () =>
         </ol>
       </section>
 
-      {queries.length > 0 && (
-        <section>
-          <h2 className="text-sm font-semibold">The numbers, re-run on today&apos;s data</h2>
-          <p className="mb-3 text-xs text-muted-foreground">The investigator&apos;s own queries. If the data changed since patrol ran, these show the current values.</p>
-          <div className="space-y-4">
-            {queries.map((q, i) => (
-              <div key={i} className="space-y-2">
-                <Collapsible>
-                  <CollapsibleTrigger className="group flex items-center gap-1 text-xs font-medium">
-                    <ChevronRight className="size-3 transition-transform group-data-[state=open]:rotate-90" /> Query {i + 1}
-                    <span className="font-normal text-muted-foreground">: show SQL</span>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-3 text-[11px] leading-relaxed">{q.sql}</pre>
-                  </CollapsibleContent>
-                </Collapsible>
-                {"error" in q ? (
-                  <p className="text-xs text-muted-foreground">This query no longer runs on the current data: {q.error}</p>
-                ) : (
-                  <ResultTable columns={q.result.columns} rows={q.result.rows} rowCount={q.result.rowCount} />
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {investigation && investigation.sql.length > 0 && <Evidence findingId={finding.id} count={investigation.sql.length} notes={investigation.evidence} />}
 
       {history.length > 0 && (
         <section>
@@ -210,6 +180,64 @@ function Case({ detail, onChange }: { detail: FindingDetailJson; onChange: () =>
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * For the few who want to check the work: closed by default, and the queries only run when it is opened.
+ * Notes first, then each query's result on today's data, with its SQL one more click away.
+ */
+function Evidence({ findingId, count, notes }: { findingId: string; count: number; notes: string }) {
+  const [open, setOpen] = useState(false);
+  const [queries, setQueries] = useState<FindingDetailJson["queries"] | null>(null);
+  useEffect(() => {
+    if (!open || queries) return;
+    void fetch(`/api/patrol/findings/${findingId}?evidence=1`)
+      .then((r) => r.json())
+      .then((body: FindingDetailJson) => setQueries(body.queries ?? []))
+      .catch(() => setQueries([]));
+  }, [open, queries, findingId]);
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="rounded-xl border">
+      <CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-left">
+        <ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+        <span className="text-sm font-medium">Show the evidence</span>
+        <span className="text-xs text-muted-foreground">
+          investigator&apos;s notes and {count} quer{count === 1 ? "y" : "ies"}, re-run on today&apos;s data
+        </span>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-5 border-t px-4 py-4">
+        <div className="text-xs">
+          <p className="mb-1 font-medium">Investigator&apos;s notes</p>
+          <Markdown>{notes}</Markdown>
+        </div>
+        {!queries ? (
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" /> Re-running the queries…
+          </p>
+        ) : (
+          queries.map((q, i) => (
+            <div key={i} className="space-y-2">
+              <p className="text-xs font-medium">Query {i + 1}</p>
+              {"error" in q ? (
+                <p className="text-xs text-muted-foreground">This query no longer runs on the current data: {q.error}</p>
+              ) : (
+                <ResultTable columns={q.result.columns} rows={q.result.rows} rowCount={q.result.rowCount} />
+              )}
+              <Collapsible>
+                <CollapsibleTrigger className="group flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
+                  <ChevronRight className="size-3 transition-transform group-data-[state=open]:rotate-90" /> SQL
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <pre className="mt-1 overflow-x-auto rounded-md bg-muted p-3 text-[11px] leading-relaxed">{q.sql}</pre>
+                </CollapsibleContent>
+              </Collapsible>
+            </div>
+          ))
+        )}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
