@@ -73,8 +73,8 @@ const STEPS: TourStep[] = [
     section: "Patrol",
     page: "/patrol",
     target: "patrol-intro",
-    title: "Patrol works while you don't",
-    body: "The analyst answers when you ask; Patrol is the same analyst working when you don't. After every upload and each morning it looks for costly problems, works out why, checks its own work, and tells you only what is new and worth acting on.",
+    title: "The questions you didn't ask",
+    body: "The Analyst answers the questions you ask; Patrol is the same analyst working when you aren't. After every upload and each morning it looks for costly problems, works out why, checks its own work, and tells you only what is new and worth acting on.",
   },
   {
     section: "Patrol",
@@ -220,7 +220,7 @@ function TourPanel({ index, onIndex, onClose, pathname }: { index: number; onInd
       <div className="flex items-center gap-2">
         <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">{index + 1}</span>
         <p className="text-sm font-semibold">{step.title}</p>
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ml-auto shrink-0 text-xs whitespace-nowrap text-muted-foreground">
           {step.section} · {index + 1} of {STEPS.length}
         </span>
         <button type="button" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Close tour">

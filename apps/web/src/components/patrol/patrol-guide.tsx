@@ -41,8 +41,8 @@ export function WhatIsPatrolDialog({ open, onOpenChange, onTour }: { open: boole
         <DialogHeader>
           <DialogTitle>What is Patrol?</DialogTitle>
           <DialogDescription className="text-[13px] leading-relaxed">
-            The analyst answers when you ask. Patrol is the same analyst working when you don&rsquo;t: it goes through your data looking for costly problems,
-            works out why they happen, checks its own work, and tells you only what is new and worth acting on.
+            The Analyst answers the questions you ask. Patrol asks the questions you didn&rsquo;t. It is the same analyst working when you aren&rsquo;t: it goes
+            through your data looking for costly problems, works out why they happen, checks its own work, and tells you only what is new and worth acting on.
           </DialogDescription>
         </DialogHeader>
 

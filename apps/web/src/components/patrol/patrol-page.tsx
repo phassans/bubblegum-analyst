@@ -100,7 +100,10 @@ export function PatrolPage() {
         <div className="mx-auto max-w-6xl px-6 py-6">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div data-tour="patrol-intro">
-              <h1 className="text-2xl font-semibold tracking-tight">Patrol</h1>
+              <h1 className="flex items-baseline gap-3 text-2xl font-semibold tracking-tight">
+                Patrol
+                <span className="text-base font-normal text-muted-foreground">Asks the questions you didn&rsquo;t</span>
+              </h1>
               <Pipeline />
             </div>
             {auto.data && <AutoLine status={auto.data} />}
