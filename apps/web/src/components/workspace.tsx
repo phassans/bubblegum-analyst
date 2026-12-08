@@ -28,6 +28,7 @@ export function Workspace() {
   const goals = usePolling<GoalJson[]>("/api/goals", 5_000);
   const findings = usePolling<FindingJson[]>("/api/patrol/findings", 30_000);
   const [scope, setScope] = useState<Scope>("all");
+  const [justAttached, setJustAttached] = useState<string[]>([]);
   const layout = useDefaultLayout({ id: "workspace-columns", onlySaveAfterUserInteractions: true });
 
   // Reopening a chat restores the file focus it was using.
@@ -58,7 +59,7 @@ export function Workspace() {
           <AppNav />
         </div>
         <div className="min-h-0 flex-1">
-          <DataPanel uploads={uploads.data} scope={scope} onScopeChange={setScope} onDataChanged={() => void uploads.refresh()} />
+          <DataPanel uploads={uploads.data} scope={scope} onScopeChange={setScope} onDataChanged={() => void uploads.refresh()} justAttached={justAttached} />
         </div>
       </ResizablePanel>
 
@@ -87,8 +88,10 @@ export function Workspace() {
             fileCount={uploads.data?.length ?? 0}
             onResetScope={() => setScope("all")}
             onAttached={(ids) => {
-              // Attached in chat: listed in the data panel like any upload, and the chat focuses on it.
-              setScope(ids);
+              // Attached in chat: listed in the data panel like any upload and marked there. The selection is
+              // kept (all data stays all data); a selection gains the new file so the analyst can see it.
+              setScope((current) => (current === "all" ? "all" : [...new Set([...current, ...ids])]));
+              setJustAttached(ids);
               void uploads.refresh();
             }}
             initialPrompt={seed?.chatId === session.id ? seed.prompt : undefined}

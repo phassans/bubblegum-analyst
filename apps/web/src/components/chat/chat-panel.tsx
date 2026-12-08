@@ -177,8 +177,9 @@ export function ChatPanel({
         const notes = results.map((r) => formatAttachmentNote({ fileName: r.fileName, format: r.format, summary: r.summary, notes: r.notes, error: r.error }));
         message = [...notes, message].filter(Boolean).join("\n");
         if (ids.length > 0) {
-          // The conversation is about what was just attached; "Use all data" in the scope bar widens it.
-          nextScope = ids;
+          // The attached file is preferred, not exclusive: the analyst answers from it by default and can still
+          // reach the rest. With a selection, the new file joins it (otherwise the analyst couldn't see it).
+          nextScope = scope === "all" ? "all" : [...new Set([...scope, ...ids])];
           onAttached?.(ids);
         }
         // Only what was sent: a file dropped while these uploaded stays attached for the next message.

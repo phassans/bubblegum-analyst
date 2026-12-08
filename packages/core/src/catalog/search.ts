@@ -19,7 +19,7 @@ export interface TableMatch {
 }
 
 const STOP = new Set(
-  "a an and any are as at be by can did do does each for from get give how i in is it its last me my of on or per show tell than that the their this to top was we were what when where which who why with".split(
+  "a an and any are as at be by can did do does each for from get give how i in is it its last me my of on or per show tell than that the their this to top was we were what when where which who why with csv tsv xls xlsx xlsm ods file files sheet spreadsheet data table".split(
     " ",
   ),
 );
@@ -53,8 +53,9 @@ function fieldsOf(table: TableInfo, files: string[]): Field[] {
   return [
     f("table", 3, table.name),
     f("file", 3, ...files),
-    // Partition keys hold the property and date of each slice, e.g. "Maple Court|2026-11-30".
-    f("property", 2.5, ...table.partitions.map((p) => p.split("|")[0] ?? "")),
+    // Rent roll and T12 partition keys hold the property and date, e.g. "Maple Court|2026-11-30"
+    // (other tables' keys repeat the file name, already indexed).
+    f("property", 2.5, ...(table.name === "rent_roll" || table.name === "t12" ? table.partitions.map((p) => p.split("|")[0] ?? "") : [])),
     f("column", 2, ...table.columns.map((c) => c.name)),
     f("description", 1.5, table.description),
     f("column description", 1, ...table.columns.map((c) => c.description ?? "")),

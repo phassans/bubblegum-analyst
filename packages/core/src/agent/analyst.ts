@@ -14,7 +14,8 @@ export function createAnalystAgent(context: AgentContext, scheduleService: Sched
     model: env().CHAT_MODEL,
     instructions: buildInstructions(context),
     tools: buildTools(context, scheduleService),
-    stopWhen: isStepCount(12),
+    // Room for the search steps with many tables (describe, find, describe) before the queries.
+    stopWhen: isStepCount(16),
   });
 }
 

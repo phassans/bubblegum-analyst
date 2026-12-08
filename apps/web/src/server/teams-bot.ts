@@ -104,9 +104,10 @@ async function answer(thread: Thread, author: string | undefined, text: string, 
     abortSignal: thread.signal,
   });
   await thread.post(result.fullStream);
-  const sources = sourcesLine(await result.steps);
-  if (sources) await thread.post(sources);
   await saveTurn(thread, state, text, await result.responseMessages);
+  const sources = sourcesLine(await result.steps);
+  // Best effort, after the turn is saved: a failed extra post must not lose the conversation.
+  if (sources) await thread.post(sources).catch(() => undefined);
 }
 
 /** "Answered from …": the tables the answer's queries read, as the web shows under each answer. */
@@ -119,8 +120,14 @@ function sourcesLine(steps: { toolResults: { output: unknown }[] }[]): string | 
     }
   }
   if (byTable.size === 0) return undefined;
-  const list = [...byTable].map(([table, files]) => (files.size > 0 ? `${table} (${[...files].slice(0, 2).join(", ")})` : table)).join(" · ");
-  return `_Answered from ${list}_`;
+  const list = [...byTable]
+    .map(([table, files]) => {
+      if (files.size === 0) return `\`${table}\``;
+      const shown = [...files].slice(0, 2).join(", ");
+      return `\`${table}\` (${shown}${files.size > 2 ? ` +${files.size - 2} more` : ""})`;
+    })
+    .join(" · ");
+  return `Answered from ${list}`;
 }
 
 async function ingestAttachments(message: Message): Promise<string | undefined> {

@@ -39,7 +39,9 @@ export function UploadZone({ onFiles, uploading, prominent }: UploadZoneProps) {
       {uploading ? <Loader2 className="size-4 animate-spin text-primary" /> : <Upload className="size-4" />}
       <span>
         <span className="font-medium text-foreground">{uploading ? "Reading files…" : "Upload spreadsheets"}</span>
-        {prominent && <span className="mt-1 block">Drop any spreadsheet here (Excel, CSV or OpenDocument). Rent rolls and T12s are recognised automatically</span>}
+        {prominent && (
+          <span className="mt-1 block">Drop any spreadsheet here (Excel, CSV or OpenDocument). Rent rolls and T12s are recognised automatically</span>
+        )}
         {!prominent && !uploading && <span> · or drop files</span>}
       </span>
       <input

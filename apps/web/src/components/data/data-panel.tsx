@@ -16,10 +16,12 @@ interface DataPanelProps {
   scope: Scope;
   onScopeChange: (scope: Scope) => void;
   onDataChanged: () => void;
+  /** Files just attached in the chat: marked so the user sees where they went. */
+  justAttached?: string[];
 }
 
 /** Left column: the files the analyst can see, with checkboxes that focus the chat on a subset. */
-export function DataPanel({ uploads, scope, onScopeChange, onDataChanged }: DataPanelProps) {
+export function DataPanel({ uploads, scope, onScopeChange, onDataChanged, justAttached = [] }: DataPanelProps) {
   const upload = useUpload(onDataChanged);
   const [query, setQuery] = useState("");
   const files = uploads ?? [];
@@ -46,11 +48,7 @@ export function DataPanel({ uploads, scope, onScopeChange, onDataChanged }: Data
         <div className="flex items-baseline justify-between">
           <h2 className="text-sm font-semibold">Data</h2>
           {files.length > 0 && (
-            <button
-              type="button"
-              className="text-xs text-muted-foreground hover:text-foreground"
-              onClick={() => onScopeChange(scope === "all" ? [] : "all")}
-            >
+            <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => onScopeChange(scope === "all" ? [] : "all")}>
               {scope === "all" ? "Clear selection" : "Select all"}
             </button>
           )}
@@ -87,6 +85,7 @@ export function DataPanel({ uploads, scope, onScopeChange, onDataChanged }: Data
                   checked={isChecked(file.id)}
                   onCheckedChange={(checked) => toggle(file.id, checked)}
                   onRemove={() => void remove(file)}
+                  justAttached={justAttached.includes(file.id)}
                 />
               ))}
             </ul>
@@ -94,12 +93,7 @@ export function DataPanel({ uploads, scope, onScopeChange, onDataChanged }: Data
         ))}
       </div>
 
-      <UploadReview
-        pending={upload.pending}
-        saving={upload.busy === "saving"}
-        onSave={(names) => void upload.save(names)}
-        onCancel={upload.cancel}
-      />
+      <UploadReview pending={upload.pending} saving={upload.busy === "saving"} onSave={(names) => void upload.save(names)} onCancel={upload.cancel} />
 
       {files.length > 0 && (
         <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">

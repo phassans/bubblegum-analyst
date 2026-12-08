@@ -60,10 +60,15 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
         "Search the tables in scope for the ones a question is about, by table and file names, columns, descriptions and property names. Use when describe_data says there are too many tables to describe at once. Returns the best matches with their columns; then call describe_data with those table names.",
       inputSchema: z.object({
         query: z.string().describe("The question's key terms plus likely synonyms, e.g. 'revenue sales amount region rep'"),
+        allData: z
+          .boolean()
+          .optional()
+          .describe("Search all data, ignoring the chat's file focus. Only for a schedule's query, since schedules run on all data."),
       }),
-      execute: ({ query }) =>
+      execute: ({ query, allData }) =>
         safely(async () => {
-          const [tables, uploads] = await Promise.all([catalog.listTables(context.scope), uploadsInScope(context.scope)]);
+          const scope = allData ? ALL_DATA : context.scope;
+          const [tables, uploads] = await Promise.all([catalog.listTables(scope), uploadsInScope(scope)]);
           const found = searchTables(query, tables, uploads, 6);
           return found.length > 0
             ? { tableCount: tables.length, matches: found }
@@ -79,20 +84,49 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
       description: `List the tables available to SQL with their columns, types, descriptions and the distinct values of low-cardinality columns, plus uploaded files and cleaning notes. Pass \`tables\` to describe only those; with more than ${DESCRIBE_ALL_LIMIT} tables in scope it lists names only and you should use find_tables first.`,
       inputSchema: z.object({
         tables: z.array(z.string()).max(8).optional().describe("Describe only these tables (names from find_tables)"),
+        allData: z
+          .boolean()
+          .optional()
+          .describe("Describe tables outside the focus too, ignoring the chat's file focus. Only for a schedule's query, since schedules run on all data."),
       }),
-      execute: ({ tables: only }) =>
+      execute: ({ tables: only, allData }) =>
         safely(async () => {
-          const scope = context.scope;
+          const scope = allData ? ALL_DATA : context.scope;
+          const outsideFocus = async () =>
+            context.scope?.uploadIds && !allData ? { tablesOutsideFocus: await tablesOutside(await catalog.listTables(scope)) } : {};
           const [all, allUploads] = await Promise.all([catalog.listTables(scope), uploadsInScope(scope)]);
           if (all.length === 0) return { tables: [], uploads: [], hint: "No data in scope. Ask the user to upload or select a spreadsheet." };
           const unknown = (only ?? []).filter((name) => !all.some((t) => t.name === name));
           const tables = only?.length ? all.filter((t) => only.includes(t.name)) : all;
+          if (only?.length && tables.length === 0) {
+            // Never fall through to loading everything for zero tables.
+            return {
+              tables: [],
+              notFound: unknown,
+              hint: "None of those tables exist here. Use find_tables, or the exact names it returns.",
+              ...(await outsideFocus()),
+            };
+          }
           if (!only?.length && all.length > DESCRIBE_ALL_LIMIT) {
             // Describing every table would flood the context: list them and let the analyst search.
+            const ruleSet = await effectiveRuleSet();
+            const covered = watchedTables(
+              ruleSet.rules,
+              ruleSet.metrics,
+              all.map((t) => t.name),
+            );
             return {
               tableCount: all.length,
+              scope: scope?.uploadIds ? `Only ${allUploads.length} selected file(s)` : "All uploaded data",
               tables: all.slice(0, 60).map((t) => ({ name: t.name, rows: t.rowCount })),
+              patrol: {
+                notWatched: all
+                  .filter((t) => !covered.has(t.name))
+                  .map((t) => t.name)
+                  .slice(0, 60),
+              },
               hint: `${all.length} tables: too many to describe at once. Call find_tables with the question's key terms and synonyms, then describe_data with the tables you need.`,
+              ...(await outsideFocus()),
             };
           }
           const uploads = allUploads.filter((u) => u.tables.some((name) => tables.some((t) => t.name === name)));
@@ -114,11 +148,11 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
               watchedTables: tables.filter((t) => covered.has(t.name)).map((t) => t.name),
               notWatched: tables.filter((t) => !covered.has(t.name)).map((t) => t.name),
             },
-            scope: scope?.uploadIds ? `Only ${uploads.length} selected file(s)` : "All uploaded data",
+            scope: scope?.uploadIds ? `Only ${allUploads.length} selected file(s)` : "All uploaded data",
             tables: profiles,
             uploads: uploads.map((u) => ({ file: u.fileName, summary: u.summary, notes: u.notes })),
             ...(unknown.length > 0 ? { notFound: unknown } : {}),
-            ...(scope?.uploadIds && !only?.length ? { tablesOutsideFocus: await tablesOutside(all) } : {}),
+            ...(!only?.length ? await outsideFocus() : {}),
           };
         }),
     }),
@@ -384,7 +418,12 @@ async function sourcesOf(sql: string, scope: DataScope | undefined): Promise<{ t
 async function tablesOutside(inFocus: { name: string }[]) {
   const focused = new Set(inFocus.map((t) => t.name));
   const outside = (await catalog.listTables(ALL_DATA)).filter((t) => !focused.has(t.name));
-  if (outside.length > DESCRIBE_ALL_LIMIT) return { names: outside.slice(0, 60).map((t) => t.name), usableFor: "schedules only (run_sql with allData: true)" };
+  if (outside.length > DESCRIBE_ALL_LIMIT) {
+    return {
+      names: outside.slice(0, 60).map((t) => t.name),
+      usableFor: "schedules only: find_tables / describe_data / run_sql with allData: true",
+    };
+  }
   return outside.map((t) => ({ name: t.name, columns: t.columns.map((c) => `${c.name} ${c.type}`), usableFor: "schedules only (run_sql with allData: true)" }));
 }
 

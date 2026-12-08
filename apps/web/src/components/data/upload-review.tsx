@@ -128,7 +128,9 @@ function FileReview({ preview, defaultOpen, checked, onCheckedChange }: FileRevi
                 <li key={n}>{n}</li>
               ))}
               {preview.checksFailed.map((c) => (
-                <li key={c} className="text-destructive">{c}</li>
+                <li key={c} className="text-destructive">
+                  {c}
+                </li>
               ))}
             </ul>
           )}
@@ -143,7 +145,10 @@ function FileReview({ preview, defaultOpen, checked, onCheckedChange }: FileRevi
           <div key={`${t.table}-${t.partitionKey}`} className="space-y-1.5">
             <p className="text-xs">
               <span className="font-mono font-medium">{t.table}</span>
-              <span className="text-muted-foreground"> · {t.rowCount.toLocaleString()} rows · first {Math.min(t.sampleRows.length, t.rowCount)} shown</span>
+              <span className="text-muted-foreground">
+                {" "}
+                · {t.rowCount.toLocaleString()} rows · first {Math.min(t.sampleRows.length, t.rowCount)} shown
+              </span>
             </p>
             <ResultTable columns={t.columns.map((c) => c.name)} rows={t.sampleRows} />
           </div>

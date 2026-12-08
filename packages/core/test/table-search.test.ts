@@ -50,5 +50,6 @@ describe("table search", () => {
   it("returns nothing rather than guessing", () => {
     expect(searchTables("weather in Paris", tables, uploads)).toEqual([]);
     expect(searchTables("the of and", tables, uploads)).toEqual([]);
+    expect(searchTables("the csv with weather data", tables, uploads)).toEqual([]);
   });
 });
