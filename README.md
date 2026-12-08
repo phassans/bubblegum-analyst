@@ -10,8 +10,9 @@ An AI analyst for multifamily asset managers. Upload rent rolls, T12s or any spr
 |---|---|
 | **Messy spreadsheets in, clean tables out** | Yardi-style rent rolls (one row per charge, future residents, summary blocks), grouped CSV exports with subtotal rows, T12 income statements, and any other sheet. Title rows, subtotals, Excel serial dates and `($1,234.00)` strings are handled. Parsed totals are **reconciled** against the totals printed in the file. |
 | **Preview before saving** | Each upload shows what it was understood as, reconciliation results, cleaning notes, sample rows, and whether it replaces data already loaded. |
-| **Questions answered with SQL** | One agent with tools (`describe_data`, `run_sql`, `make_chart`, schedules). Every number comes from a query; every query is one click away in the UI. Multifamily metrics (vacancy vs physical vacancy, delinquency, loss-to-lease, expirations) are defined once in the agent instructions. |
-| **Focus** | Tick files (or search, then "Focus chat on these") to restrict a conversation to them. |
+| **Questions answered with SQL** | One agent with tools (`find_tables`, `describe_data`, `run_sql`, `make_chart`, schedules, watches, findings). Every number comes from a query; every query is one click away in the UI, and every answer ends with **Answered from** and the files it read. Multifamily metrics (vacancy vs physical vacancy, delinquency, loss-to-lease, expirations) are defined once in the agent instructions. |
+| **Attach in the chat, on the web or in Teams** | Paperclip or drag a file onto the chat, or attach it in the Teams bot chat. It is loaded exactly like a side-bar upload, listed in the data panel ("Just attached"), shown as a file card, and the analyst gives a first look: what loaded, anything odd, questions worth asking, a watch it could set up. |
+| **No need to pick files** | With many files the analyst searches for the tables a question is about (see [From spreadsheet to answer](#from-spreadsheet-to-answer)). Ticking files is an optional filter, e.g. "only this budget, not the revised one". |
 | **Schedules** | Reminders, reports (fixed SQL plus a short AI summary) and alerts (notify on the transition into firing). Preview and confirm before anything is scheduled. Durable timers on **Temporal**. Deliver to the web inbox, Teams, or email. |
 | **Send anywhere** | Any answer or inbox message can be sent to Teams or email from the web. |
 | **One inbox for everything sent** | The web inbox lists every delivery, whether it went to the web, Teams or email (e.g. a reminder set in Teams), with failures and their reasons. |
@@ -65,10 +66,45 @@ flowchart LR
 | Catalog of slices, chats, schedules, deliveries | Postgres | Small structured records |
 | Query execution | A fresh in-memory DuckDB per question | Fast analytics and a sandbox the model cannot escape |
 
+## From spreadsheet to answer
+
+```mermaid
+flowchart LR
+  subgraph In["Three ways in"]
+    Side["Data panel<br/>upload + preview"]
+    Clip["Chat paperclip<br/>or drop"]
+    TeamsA["Teams attachment"]
+  end
+  Side --> Up["/api/uploads<br/>one file per request"]
+  Clip --> Up
+  TeamsA --> Up
+  Up --> Read["ingest: detect format,<br/>clean headers, skip titles and totals,<br/>reconcile with printed totals"]
+  Read --> Store["catalog: Parquet in Blob<br/>+ table metadata in Postgres"]
+  Q["Question"] --> Agent["Analyst agent"]
+  Agent -- "names, columns,<br/>descriptions only" --> Find["find_tables<br/>(> 8 tables)"]
+  Find --> Desc["describe_data<br/>1-4 tables in detail"]
+  Desc --> SQL["run_sql<br/>sealed DuckDB, full data"]
+  Store --> Find
+  Store --> SQL
+  SQL --> A["Answer + Answered from"]
+```
+
+1. **Getting a file in.** The data panel, the chat paperclip and a Teams attachment all go through `/api/uploads`, one file per request (Vercel caps a request body at 4.5 MB), so a file is handled the same way wherever it came from. Excel (`.xlsx`, `.xlsm`, `.xls`), OpenDocument (`.ods`), CSV and TSV are accepted; anything else is refused with the reason.
+2. **Reading it.** `packages/core/src/ingest` finds the header under title rows and banners, normalises header names (`Unit #`, `Mkt. Rent ($)`), drops blank columns, total and subtotal rows, reads Excel serial dates and `($1,234.00)` amounts, and decides what the sheet is: a rent roll or T12 (into the shared `rent_roll` / `t12` tables, reconciled against the totals printed in the file) or any other table (its own table). A sheet that looks like a rent roll but doesn't match a known layout is loaded as a table, with a note saying so.
+3. **Storing it.** Cleaned rows go to Parquet in private Blob, one file per slice (a property and date, or a file and sheet); Postgres keeps the table names, columns, row counts and the file they came from. Re-uploading the same slice replaces it.
+4. **Attached in chat.** The message carries one line per file (`[Uploaded file "X" (table): 240 rows × 7 columns…]`), which the web renders as a file card and the analyst reads. The chat keeps its scope (all data, or the ticked files plus the new one), the file is marked in the data panel, and the analyst answers from it by default while other tables stay reachable ("compare this with Q4 sales").
+5. **Answering.** The model never sees rows, only a schema:
+   - **8 tables or fewer:** `describe_data` returns every table with its columns and the distinct values of short text columns, so filters are spelled exactly (`'Billing'`, `'Maple Court'`).
+   - **More than 8:** `describe_data` lists names only. The analyst calls `find_tables` with the question's key terms and synonyms ("NPS net promoter score survey"), which ranks tables by table and file names, columns, descriptions and property names (stemmed, rare words weigh more), then `describe_data` for the 1–4 it needs. With 24 tables this cut the schema sent to the model from about 3,800 tokens to about 350.
+   - `run_sql` runs one read-only `SELECT` over the **full** data in a fresh, sealed DuckDB that loads only the tables the query names. The model gets the result (at most 50 rows), not the data.
+   - Each query reports the tables it read and their files; the web shows them under the answer as **Answered from** chips, and Teams adds the same line.
+
 ## Decisions and trade-offs
 
 - **One agent, not an orchestrator of five.** A single tool loop is easier to evaluate, cheaper, and good enough for interactive Q&A. Multi-agent orchestration is reserved for long-running work (see Patrol below).
 - **SQL over a sealed DuckDB, not "LLM reads the spreadsheet".** Numbers are computed, not guessed. Each question opens an in-memory DuckDB with views over only the needed Parquet files, then disables external access (except that folder) and locks configuration. Only a single `SELECT` is accepted (checked by DuckDB's own parser), with a timeout and row cap. Model SQL never touches Postgres.
+- **Table search, not classic RAG.** RAG retrieves the few chunks of text most similar to a question. That works for contracts and emails, but "total revenue" needs every row added up, not the five rows that look most like the question, so chunk retrieval would give confident wrong answers. Retrieval here only decides *where to look* (which tables, from their metadata); SQL computes the answer over all rows. It is lexical (no embedding calls, no index to keep in sync), and the analyst supplies synonyms in its query.
+- **Choosing files is optional.** With table search the analyst finds the data itself and shows what it used, so the file checkboxes became a filter rather than a step. Attaching a file in chat *prefers* it instead of hiding everything else.
 - **Canonical tables for known formats.** Every rent roll lands in one `rent_roll` table and every T12 in one `t12` table, whatever system exported them, so questions span properties and months. Unknown sheets become their own tables.
 - **Reconciliation at ingestion.** The double-counted subtotal trap (Pine Terrace delinquency 6.4% vs the true 3.2%) is caught when the file is loaded, not after an alert has gone out.
 - **Schedules compile to fixed SQL.** The agent writes and test-runs the query when the user confirms; every run is deterministic and auditable. Alerts notify on the OK→FIRING transition, not every tick.
@@ -118,20 +154,23 @@ Built: one `goalWorkflow` on Temporal runs both (see "Goal engine" below). Next:
 
 ### 3. Other
 
-- Direct-to-Blob uploads for files over 4 MB.
+- Direct-to-Blob uploads (client uploads) for files over 4 MB; today a request body is capped at 4.5 MB.
 - Email through Microsoft Graph (`Mail.Send`) instead of Resend once admin consent is available.
 - Teams confirm cards for uploads and schedules.
 - Compaction of small Parquet slices and a long-lived query service per org at scale (see below).
 
 ### Scaling the query layer
 
-Load only the tables a query names (done), read Parquet lazily via views (done), compact small slices into larger files on a schedule, then move to a long-running per-org query service and a table catalog such as DuckLake or Iceberg. Agent and tools do not change.
+Load only the tables a query names (done), read Parquet lazily via views (done), describe only the tables a question needs, found with `find_tables` (done), compact small slices into larger files on a schedule, then move to a long-running per-org query service and a table catalog such as DuckLake or Iceberg. Agent and tools do not change.
+
+The context grows with the number of tables, not rows. Next steps there: store a few sample values per column at upload so `find_tables` can match values ("Plant 1", "Billing") without opening the data; add embeddings of each table's description if word matching misses too often; and group a property's monthly files into one table (already done for rent rolls and T12s) so a year of uploads is still one table.
 
 ## Evaluation
 
 `sample-data/` contains a generator for **synthetic, deliberately messy** files (three properties, two rent-roll dates, three T12s; all fictional) with planted findings and an answer key.
 
-- `pnpm --filter @bubblegum/core test`: 87 tests: ingestion against the answer key (unit counts, vacancy, delinquency with the subtotal trap, June expirations, T12 amounts, reconciliation, rejection of non-spreadsheets), schedule labels, Teams memory, and patrol's deterministic parts (rules, materiality and novelty checks, ranking).
+- `sample-data/test-pack/`: files for testing by hand, on the web and in Teams, with the expected answer to each question: messy and legacy formats, `.ods`, two broken files, a rent roll in an unknown layout, files for watches, and 15 extra business spreadsheets to test table search at scale. See its [README](sample-data/test-pack/README.md).
+- `pnpm --filter @bubblegum/core test`: 190 tests: ingestion against the answer key (unit counts, vacancy, delinquency with the subtotal trap, June expirations, T12 amounts, reconciliation, rejection of non-spreadsheets), messy files (banners, renamed headers, blank columns, two-digit years, `.ods`), schedule labels, Teams memory, attachment lines, table search, watches, and patrol's deterministic parts (rules, materiality and novelty checks, ranking).
 - `pnpm --filter @bubblegum/core eval`: asks the agent the 12 answer-key questions. Current result: 11/12 exact; the 12th is a follow-up question that is ambiguous when asked alone.
 - `pnpm --filter @bubblegum/core smoke`: end to end without the model: query the catalog, prove the sandbox blocks file access, multi-statement SQL and settings changes, and deliver a one-off scheduled message through Temporal.
 
