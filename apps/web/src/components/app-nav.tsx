@@ -14,7 +14,7 @@ const LINKS = [
 export function AppNav({ className }: { className?: string }) {
   const pathname = usePathname();
   return (
-    <div className={cn("flex min-w-0 items-center gap-3", className)}>
+    <div className={cn("flex min-w-0 items-center gap-2 sm:gap-3", className)}>
       <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-[11px] font-bold text-primary-foreground">B</span>
       <nav className="flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
         {LINKS.map(({ href, label, icon: Icon, tagline }) => {
@@ -25,7 +25,7 @@ export function AppNav({ className }: { className?: string }) {
               href={href}
               title={`${label}: ${tagline}`}
               className={cn(
-                "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                "flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors sm:px-2.5",
                 active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >

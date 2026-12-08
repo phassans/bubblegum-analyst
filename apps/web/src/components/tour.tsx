@@ -20,6 +20,8 @@ export const TOUR_ATTACH = "bubblegum:attach";
 /** Switch the Patrol page's tab (detail: "findings" | "runs" | "rules"), or start a patrol run. */
 export const TOUR_PATROL_TAB = "bubblegum:patrol-tab";
 export const TOUR_RUN_PATROL = "bubblegum:run-patrol";
+/** Sent with each step's target, so a page that hides parts of itself (the workspace on a phone) can show it. */
+export const TOUR_TARGET = "bubblegum:tour-target";
 
 type Section = "Analyst" | "Patrol";
 
@@ -159,9 +161,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
 export function TourButton() {
   const start = useTourStart();
   return (
-    <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={() => start()}>
+    <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-muted-foreground sm:px-3" onClick={() => start()} aria-label="Tour">
       <Compass className="size-3.5" />
-      Tour
+      <span className="hidden sm:inline">Tour</span>
     </Button>
   );
 }
@@ -180,6 +182,7 @@ function TourPanel({ index, onIndex, onClose, pathname }: { index: number; onInd
   // Once on the page: send the step's enter event and outline its element (the page may still be loading).
   useEffect(() => {
     if (!onPage) return;
+    window.dispatchEvent(new CustomEvent(TOUR_TARGET, { detail: step.target }));
     let element: HTMLElement | null = null;
     let tries = 0;
     const timer = window.setInterval(() => {

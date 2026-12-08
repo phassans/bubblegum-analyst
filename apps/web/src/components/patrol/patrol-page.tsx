@@ -89,7 +89,8 @@ export function PatrolPage() {
               {lastPatrol && !running && <span className="hidden text-xs text-muted-foreground sm:inline">Last run {timeAgo(lastPatrol.createdAt)}</span>}
               <Button size="sm" onClick={() => void runPatrol()} disabled={starting || Boolean(running)}>
                 {starting || running ? <Loader2 className="size-3.5 animate-spin" /> : <Radar className="size-3.5" />}
-                {running ? "Patrol running…" : "Run patrol now"}
+                <span className="sm:hidden">{running ? "Running…" : "Run"}</span>
+                <span className="hidden sm:inline">{running ? "Patrol running…" : "Run patrol now"}</span>
               </Button>
             </div>
           </>

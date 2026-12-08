@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useIsMobile } from "@/hooks/use-is-mobile";
 import { usePolling } from "@/hooks/use-polling";
 import { cn } from "@/lib/utils";
 import { scopeToRequest, type Scope } from "@/lib/scope";
@@ -72,6 +73,7 @@ export function ChatPanel({
   onAttached,
 }: ChatPanelProps) {
   const [input, setInput] = useState("");
+  const isMobile = useIsMobile();
   const [attached, setAttached] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -253,7 +255,7 @@ export function ChatPanel({
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className={docked ? "flex flex-col gap-6 px-4 py-5" : "mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8"}>
+        <div className={docked ? "flex flex-col gap-6 px-4 py-5" : "mx-auto flex max-w-3xl flex-col gap-6 px-4 py-5 sm:px-6 sm:py-8"}>
           {messages.length === 0 && docked ? (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">{docked.intro}</p>
@@ -305,7 +307,7 @@ export function ChatPanel({
 
       <form
         data-tour={canAttach ? "composer" : undefined}
-        className={docked ? "shrink-0 px-4 pb-4" : "shrink-0 px-6 pb-5"}
+        className={docked ? "shrink-0 px-4 pb-4" : "shrink-0 px-3 pb-3 sm:px-6 sm:pb-5"}
         onSubmit={(e) => {
           e.preventDefault();
           void submit(input);
@@ -349,8 +351,12 @@ export function ChatPanel({
                 : attached.length > 0
                   ? "Add a question, or just send to get a first look"
                   : noFiles
-                    ? "Select at least one file on the left, or attach one"
-                    : "Ask about your data, attach a spreadsheet, or “every Monday at 9am send me…”"
+                    ? isMobile
+                      ? "Select a file under Data, or attach one"
+                      : "Select at least one file on the left, or attach one"
+                    : isMobile
+                      ? "Ask about your data…"
+                      : "Ask about your data, attach a spreadsheet, or “every Monday at 9am send me…”"
             }
             disabled={noFiles || uploading}
             className={cn("max-h-48 min-h-[52px] resize-none border-0 bg-transparent py-3.5 pr-14 shadow-none focus-visible:ring-0", canAttach && "pl-11")}

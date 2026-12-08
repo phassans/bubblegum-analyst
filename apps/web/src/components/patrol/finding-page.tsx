@@ -68,7 +68,7 @@ export function FindingPage({ id }: { id: string }) {
     <div className="flex h-full flex-col bg-background">
       <AppHeader>
         <Link href="/patrol" className="ml-2 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-3.5" /> All findings
+          <ArrowLeft className="size-3.5" /> <span className="hidden sm:inline">All findings</span>
         </Link>
       </AppHeader>
 

@@ -8,10 +8,10 @@ import { TourButton } from "@/components/tour";
  */
 export function AppHeader({ children, actions }: { children?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-4">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 sm:gap-4 sm:px-4">
       <AppNav />
       {children}
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
         {actions}
         <TourButton />
       </div>

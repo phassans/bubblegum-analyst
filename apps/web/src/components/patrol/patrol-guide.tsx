@@ -17,9 +17,9 @@ import { cn } from "@/lib/utils";
 
 export function WhatIsPatrolButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={onClick}>
+    <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-muted-foreground sm:px-3" onClick={onClick} aria-label="What is Patrol?">
       <CircleHelp className="size-3.5" />
-      What is Patrol?
+      <span className="hidden sm:inline">What is Patrol?</span>
     </Button>
   );
 }
@@ -68,12 +68,14 @@ export function WhatIsPatrolDialog({ open, onOpenChange, onTour, goals, findings
         </div>
 
         <section className="space-y-2.5">
-          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{funnel.runs > 0 ? `Your last ${funnel.runs} run${funnel.runs === 1 ? "" : "s"}` : "Your runs"}</h3>
+          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            {funnel.runs > 0 ? `Your last ${funnel.runs} run${funnel.runs === 1 ? "" : "s"}` : "Your runs"}
+          </h3>
           {funnel.runs === 0 ? (
             <p className="text-[13px] text-muted-foreground">No runs yet. Upload a file or press Run patrol now, and this fills in.</p>
           ) : (
             <>
-              <ol className="grid grid-cols-5 gap-1.5">
+              <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                 {[
                   { n: funnel.symptoms, label: "symptoms flagged by rules", who: "Code, no AI" },
                   { n: funnel.hypotheses, label: "hypotheses worth testing", who: "Planner" },
@@ -82,7 +84,7 @@ export function WhatIsPatrolDialog({ open, onOpenChange, onTour, goals, findings
                   { n: funnel.delivered, label: "sent to you", who: "You", strong: true },
                 ].map((s, i) => (
                   <li key={s.label} className={cn("relative rounded-lg border px-2.5 py-2", s.strong ? "border-primary/40 bg-primary/5" : "bg-card")}>
-                    {i > 0 && <ChevronRight className="absolute top-1/2 -left-[13px] size-3.5 -translate-y-1/2 text-muted-foreground/60" />}
+                    {i > 0 && <ChevronRight className="absolute top-1/2 -left-[13px] hidden size-3.5 -translate-y-1/2 text-muted-foreground/60 sm:block" />}
                     <p className={cn("text-xl font-semibold tabular-nums", s.strong && "text-primary")}>{s.n}</p>
                     <p className="text-[11px] leading-tight text-muted-foreground">{s.label}</p>
                     <p className="mt-1 text-[10px] font-medium tracking-wide text-muted-foreground/80 uppercase">{s.who}</p>
