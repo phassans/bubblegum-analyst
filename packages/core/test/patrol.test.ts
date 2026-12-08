@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Finding } from "../src/db";
 import { clearedResolution, codeChecks, dedupeWithinRun, fingerprintOf, rankFindings } from "../src/goal-runner";
 import { evaluateRule, loadDefaultRuleSet, type MetricPoint } from "../src/rules";
-import { composeFindingBody, parseFeedbackValue, parseFindingBody, patrolCard, type Investigation } from "../src/goals";
+import { composeFindingBody, namesProperty, parseFeedbackValue, parseFindingBody, patrolCard, type Investigation } from "../src/goals";
 
 const rules = loadDefaultRuleSet();
 const rule = (name: string) => rules.rules.find((r) => r.name === name)!;
@@ -270,5 +270,26 @@ describe("finding brief", () => {
     expect(card).toContain("about two months");
     expect(card).toContain("What to do:");
     expect(card).not.toContain("46-61 days");
+  });
+});
+
+describe("finding brief: review fixes", () => {
+  it("keeps negative numbers, joins lines, slices to 5, and keeps fields on one line", () => {
+    const body = composeFindingBody({
+      happening: "Line one.\nLine two.",
+      matters: "m",
+      action: "a",
+      evidence: ["-3.2% NOI vs budget", "- a bullet already", "3", "4", "5", "6"],
+    });
+    expect(body).toContain("**What's happening:** Line one. Line two.\n\n**Why it matters:**");
+    const parsed = parseFindingBody(body)!;
+    expect(parsed.happening).toBe("Line one. Line two.");
+    expect(parsed.evidence).toEqual(["-3.2% NOI vs budget", "a bullet already", "3", "4", "5"]);
+  });
+
+  it("names the property only as whole words", () => {
+    expect(namesProperty("Six Maple Court apartments empty", "Maple Court")).toBe(true);
+    expect(namesProperty("Parking income down about $9k a year", "Park")).toBe(false);
+    expect(namesProperty("Oak Ridge (Phase 2) rent down", "Oak Ridge (Phase 2)")).toBe(true);
   });
 });

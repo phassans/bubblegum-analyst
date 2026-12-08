@@ -23,11 +23,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/lib/format";
+import { namesProperty } from "@bubblegum/core/goals/brief";
 import { money } from "@/lib/goals";
 import type { FindingJson, GoalJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -47,7 +48,7 @@ const KIND: Record<FindingJson["kind"], { label: string; icon: LucideIcon }> = {
 
 const dismissed = (f: FindingJson) => f.status !== "resolved" && (f.feedback === "not_useful" || f.feedback === "snoozed");
 const viewOf = (f: FindingJson): View => (f.status === "resolved" ? "resolved" : dismissed(f) ? "dismissed" : f.status === "in_progress" ? "in_progress" : "open");
-const titleOf = (f: FindingJson) => (f.headline.toLowerCase().includes(f.property.toLowerCase()) ? f.headline : `${f.property}: ${f.headline}`);
+const titleOf = (f: FindingJson) => (namesProperty(f.headline, f.property) ? f.headline : `${f.property}: ${f.headline}`);
 
 /** Findings as a scannable list: one row each, largest first; the row opens the finding page, ⋯ acts on it. */
 export function FindingsTab({
@@ -71,6 +72,10 @@ export function FindingsTab({
   const [chosen, setView] = useState<View | null>(null);
   const highlighted = findings?.find((f) => f.id === highlight);
   const view: View = chosen ?? (highlighted ? viewOf(highlighted) : "open");
+  const loaded = Boolean(findings);
+  useEffect(() => {
+    if (loaded && highlight) document.getElementById(`finding-${highlight}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [loaded, highlight]);
 
   if (!findings) return <ListSkeleton />;
   // "Open" includes the ones being worked on; every view is largest first.
@@ -87,6 +92,11 @@ export function FindingsTab({
 
   return (
     <div className="space-y-3">
+      {highlight && !highlighted && (
+        <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          The finding you opened is no longer in this list: a later run re-checked it, or it is more than 30 days old. Its history is on the Runs tab.
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex rounded-lg border bg-muted/40 p-0.5" role="tablist" aria-label="Filter findings">
           {tabs.map((t) => (

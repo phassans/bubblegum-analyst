@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { env } from "../config";
 import { db, findings, type Finding } from "../db";
-import { parseFindingBody } from "./brief";
+import { namesProperty, parseFindingBody } from "./brief";
 import type { FindingFeedback } from "./types";
 
 /** Button action id for "Ask": the bot starts a conversation about the finding (value: finding id). */
@@ -21,7 +21,7 @@ export function rankFindings(approved: Finding[]): Finding[] {
 export const money = (usd: number) => (usd >= 1000 ? `$${(usd / 1000).toFixed(usd >= 100_000 ? 0 : 1)}k` : `$${Math.round(usd)}`);
 
 /** "Maple Court: 6 units vacant…", without repeating the property when the headline already names it. */
-export const findingTitle = (f: Finding) => (f.headline.toLowerCase().includes(f.property.toLowerCase()) ? f.headline : `${f.property}: ${f.headline}`);
+export const findingTitle = (f: Pick<Finding, "headline" | "property">) => (namesProperty(f.headline, f.property) ? f.headline : `${f.property}: ${f.headline}`);
 
 export const patrolTitle = (sent: number, resolved: number) =>
   sent > 0

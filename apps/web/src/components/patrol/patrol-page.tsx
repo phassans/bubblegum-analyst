@@ -90,7 +90,7 @@ export function PatrolPage() {
               detail={findings.data ? (open.length > 0 ? `across ${open.length} open finding${open.length === 1 ? "" : "s"}` : "nothing needs attention") : ""}
               accent
             />
-            <Metric label="Resolved" value={findings.data ? `${resolved}` : "…"} detail="in the last 30 days" />
+            <Metric label="Resolved" value={findings.data ? `${resolved}` : "…"} detail="of findings from the last 30 days" />
             <Metric
               label="Last run"
               value={!goals.data ? "…" : running ? "Running" : lastPatrol ? timeAgo(lastPatrol.createdAt) : "Never"}

@@ -13,21 +13,32 @@ export const FindingBriefSchema = z.object({
     ),
   matters: z.string().describe("One plain sentence with the money, rounded: monthly and yearly where it recurs, e.g. 'That is about $8,700 a month in lost rent, roughly $104k a year.'"),
   action: z.string().describe("One plain sentence, imperative: the single most useful next step and who should take it, e.g. 'Ask the Maple Court manager why those tenants didn't move in, and get the apartments back on the market.'"),
-  evidence: z.array(z.string()).max(5).describe("2-5 short bullets for whoever checks the work: the exact figures (unit ids, dates, rents, rates), and one on what the data cannot show"),
+  // No max in the schema (providers do not all enforce it, and a 6th bullet must not fail a run): sliced in code.
+  evidence: z.array(z.string()).describe("2-5 short bullets for whoever checks the work: the exact figures (unit ids, dates, rents, rates), and one on what the data cannot show"),
 });
 export type FindingBrief = z.infer<typeof FindingBriefSchema>;
 
 const LABELS = { happening: "What's happening", matters: "Why it matters", action: "What to do" } as const;
 
+/** One line of text: a newline inside a field would end it early when parsed back. */
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+/** A bullet marker, not a minus sign: "- 3 units" is a bullet, "-3.2% NOI" is a number. */
+const BULLET = /^\s*[-•]\s+/;
+
+/** Paragraphs (blank lines between), so the inbox and email show three lines, not one run-on paragraph. */
 export function composeFindingBody(brief: FindingBrief): string {
   return [
-    `**${LABELS.happening}:** ${brief.happening.trim()}`,
-    `**${LABELS.matters}:** ${brief.matters.trim()}`,
-    `**${LABELS.action}:** ${brief.action.trim()}`,
-    "",
-    "**Evidence**",
-    ...brief.evidence.map((e) => `- ${e.trim().replace(/^[-•]\s*/, "")}`),
-  ].join("\n");
+    `**${LABELS.happening}:** ${oneLine(brief.happening)}`,
+    `**${LABELS.matters}:** ${oneLine(brief.matters)}`,
+    `**${LABELS.action}:** ${oneLine(brief.action)}`,
+    ["**Evidence**", ...brief.evidence.slice(0, 5).map((e) => `- ${oneLine(e).replace(BULLET, "")}`)].join("\n"),
+  ].join("\n\n");
+}
+
+/** Whether a headline already names its property (as whole words), so a title need not prefix it. */
+export function namesProperty(headline: string, property: string): boolean {
+  const escaped = property.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return escaped.length > 0 && new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, "iu").test(headline);
 }
 
 /** A finding's title: plain words with the key number, for a list, a card or a phone notification. */
@@ -43,7 +54,8 @@ export function parseFindingBody(body: string): FindingBrief | null {
   if (!happening || !matters || !action) return null;
   const evidence = (body.split("**Evidence**")[1] ?? "")
     .split("\n")
-    .map((l) => l.replace(/^\s*[-•]\s*/, "").trim())
+    .filter((l) => BULLET.test(l))
+    .map((l) => l.replace(BULLET, "").trim())
     .filter(Boolean);
   return { happening, matters, action, evidence };
 }
