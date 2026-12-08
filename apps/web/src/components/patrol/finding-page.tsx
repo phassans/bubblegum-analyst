@@ -1,5 +1,6 @@
 "use client";
 
+import { isWatchFinding } from "@bubblegum/core/goals/brief";
 import type { UIMessage } from "ai";
 import { AlarmClock, ArrowLeft, Bell, CheckCircle2, FileText, Mail, ChevronRight, Gavel, Lightbulb, Loader2, MessagesSquare, ScanSearch, Search, ThumbsDown, ThumbsUp } from "lucide-react";
 import Link from "next/link";
@@ -19,6 +20,8 @@ import { money } from "@/lib/goals";
 import type { FindingDetailJson, FindingJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+const WATCH_SUGGESTIONS = ["Which ones are behind this, and since when?", "What is driving it?", "What should I do first?"];
+
 const suggestionsFor = (property: string) => [
   `Which units or lines at ${property} are behind this, and since when?`,
   `What is fixing this worth for ${property}, and what would it take?`,
@@ -32,6 +35,7 @@ const suggestionsFor = (property: string) => [
  */
 export function FindingPage({ id }: { id: string }) {
   const detail = usePolling<FindingDetailJson>(`/api/patrol/findings/${id}`, 60_000);
+  const watch = detail.data ? isWatchFinding(detail.data.finding) : false;
   const chatId = `finding-${id}`;
   const [initialMessages, setInitialMessages] = useState<UIMessage[] | null>(null);
   const [request, setRequest] = useState<{ text: string; n: number } | undefined>();
@@ -87,16 +91,18 @@ export function FindingPage({ id }: { id: string }) {
                   <span className="flex min-w-0 items-center gap-2">
                     <MessagesSquare className="size-4 shrink-0 text-primary" />
                     <span className="min-w-0">
-                      <span className="block text-sm font-medium">Discussing {detail.data.finding.property}</span>
+                      <span className="block text-sm font-medium">{watch ? "Discussing this finding" : `Discussing ${detail.data.finding.property}`}</span>
                       <span className="block truncate text-[11px] text-muted-foreground" title={detail.data.title}>
                         {detail.data.title}
                       </span>
                     </span>
                   </span>
                 ),
-                intro: `The analyst knows this ${detail.data.finding.property} finding: what patrol saw, its evidence and its SQL. Questions are about ${detail.data.finding.property} unless you name another property. The conversation is saved here and in your chat history.`,
-                suggestions: suggestionsFor(detail.data.finding.property),
-                placeholder: `Ask about ${detail.data.finding.property}…`,
+                intro: watch
+                  ? "The analyst knows this finding from your watch: what patrol saw, its evidence and its SQL. The conversation is saved here and in your chat history."
+                  : `The analyst knows this ${detail.data.finding.property} finding: what patrol saw, its evidence and its SQL. Questions are about ${detail.data.finding.property} unless you name another property. The conversation is saved here and in your chat history.`,
+                suggestions: watch ? WATCH_SUGGESTIONS : suggestionsFor(detail.data.finding.property),
+                placeholder: watch ? "Ask about this finding…" : `Ask about ${detail.data.finding.property}…`,
               }}
             />
           )}
@@ -124,8 +130,16 @@ function Case({ detail, onChange, onAsk }: { detail: FindingDetailJson; onChange
         </p>
         <h1 className="text-xl font-semibold tracking-tight">{detail.title}</h1>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-2xl font-semibold tabular-nums">{money(finding.impactUsdPerYear)}</span>
-          <span className="text-sm text-muted-foreground">a year if nothing changes · {finding.confidence} confidence · checked by the critic</span>
+          {finding.impactUsdPerYear > 0 ? (
+            <>
+              <span className="text-2xl font-semibold tabular-nums">{money(finding.impactUsdPerYear)}</span>
+              <span className="text-sm text-muted-foreground">a year if nothing changes · {finding.confidence} confidence · checked by the critic</span>
+            </>
+          ) : (
+            <span className="text-sm text-muted-foreground">
+              {isWatchFinding(finding) ? "From a watch you set up in chat" : "No dollar figure"} · {finding.confidence} confidence · checked by the critic
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {finding.verdict === "approved" && <StatusControl finding={finding} onChange={onChange} />}
@@ -147,7 +161,7 @@ function Case({ detail, onChange, onAsk }: { detail: FindingDetailJson; onChange
         <FindingBriefView body={finding.body} />
       </section>
 
-      {finding.status !== "resolved" && <NextSteps title={detail.title} property={finding.property} onAsk={onAsk} />}
+      {finding.status !== "resolved" && <NextSteps title={detail.title} property={finding.property} watch={isWatchFinding(finding)} onAsk={onAsk} />}
 
       <section>
         <h2 className="mb-3 text-sm font-semibold">How patrol found it</h2>
@@ -213,13 +227,13 @@ function Case({ detail, onChange, onAsk }: { detail: FindingDetailJson; onChange
  * What to do about a finding. Each button puts a prepared request into the docked chat: the analyst
  * drafts it and, for anything that sends or schedules, asks before acting (its confirm-first rules).
  */
-function NextSteps({ title, property, onAsk }: { title: string; property: string; onAsk: (text: string) => void }) {
+function NextSteps({ title, property, watch, onAsk }: { title: string; property: string; watch: boolean; onAsk: (text: string) => void }) {
   const steps: { icon: ReactNode; label: string; hint: string; prompt: string }[] = [
     {
       icon: <Mail className="size-3.5" />,
-      label: "Ask the property manager",
+      label: watch ? "Ask the owner" : "Ask the property manager",
       hint: "A short note you can send by email or Teams",
-      prompt: `Draft a short note to the ${property} property manager about this finding: what we see (the key numbers and the units or lines involved), what we need them to check or do, and by when. Under 120 words, plain and polite. Reply with only the note, no preamble, so I can send it as is with the Send menu under it.`,
+      prompt: `Draft a short note to ${watch ? "whoever owns this (e.g. purchasing, the sales manager; ask me if unclear)" : `the ${property} property manager`} about this finding: what we see (the key numbers and the units or lines involved), what we need them to check or do, and by when. Under 120 words, plain and polite. Reply with only the note, no preamble, so I can send it as is with the Send menu under it.`,
     },
     {
       icon: <Bell className="size-3.5" />,
@@ -237,7 +251,7 @@ function NextSteps({ title, property, onAsk }: { title: string; property: string
       icon: <FileText className="size-3.5" />,
       label: "Deep dive",
       hint: "A fuller report in a few minutes",
-      prompt: `Propose a deeper report on this finding at ${property}: the plan in a few bullets, where it will be delivered, and ask me to confirm before starting it.`,
+      prompt: `Propose a deeper report on this finding${watch ? "" : ` at ${property}`}: the plan in a few bullets, where it will be delivered, and ask me to confirm before starting it.`,
     },
   ];
   return (

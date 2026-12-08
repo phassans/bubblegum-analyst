@@ -28,7 +28,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/lib/format";
-import { namesProperty } from "@bubblegum/core/goals/brief";
+import { isWatchFinding, namesProperty } from "@bubblegum/core/goals/brief";
 import { money } from "@/lib/goals";
 import type { FindingJson, GoalJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -171,7 +171,11 @@ function Row({ finding: f, share, highlighted, onChange }: { finding: FindingJso
       </div>
 
       <div className="text-right md:block">
-        <p className={cn("text-sm font-semibold tabular-nums", muted && "text-muted-foreground")}>{money(f.impactUsdPerYear)}</p>
+        {f.impactUsdPerYear > 0 ? (
+          <p className={cn("text-sm font-semibold tabular-nums", muted && "text-muted-foreground")}>{money(f.impactUsdPerYear)}</p>
+        ) : (
+          <p className="text-xs font-medium text-muted-foreground">{isWatchFinding(f) ? "Your watch" : "No $ figure"}</p>
+        )}
         <div className="ml-auto mt-1 hidden h-1 w-24 overflow-hidden rounded-full bg-muted md:block">
           <div className={cn("h-full rounded-full", muted ? "bg-muted-foreground/30" : "bg-primary/70")} style={{ width: `${Math.max(6, share * 100)}%` }} />
         </div>

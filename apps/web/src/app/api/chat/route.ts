@@ -1,3 +1,4 @@
+import { isWatchFinding } from "@bubblegum/core/goals/brief";
 import { consumeStream, createAgentUIStreamResponse, createIdGenerator, validateUIMessages, type UIMessage } from "ai";
 import { z } from "zod";
 import { createAnalystAgent, type AnalystUIMessage } from "@bubblegum/core/agent";
@@ -35,7 +36,10 @@ export async function POST(request: Request) {
   const agent = createAnalystAgent({
     ...context,
     scope: focus ? { uploadIds: focus } : undefined,
-    finding: finding ? { id: finding.finding.id, brief: findingBrief(finding), property: finding.finding.property } : undefined,
+    // A watch finding's "property" is the thing watched (a SKU, a rep), not a property to scope SQL to.
+    finding: finding
+      ? { id: finding.finding.id, brief: findingBrief(finding), ...(isWatchFinding(finding.finding) ? {} : { property: finding.finding.property }) }
+      : undefined,
   });
 
   const history = await chatStore.messages(id);

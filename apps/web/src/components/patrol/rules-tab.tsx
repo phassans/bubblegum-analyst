@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, RotateCcw, Trash2 } from "lucide-react";
+import { MessageSquareText, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ export const COMPARES: Record<RuleJson["compare"], string> = {
   previous_version: "Its previous version",
   trailing_avg: "Its trailing average",
   portfolio_peers: "Its peers",
+  threshold: "A fixed threshold",
 };
 
 const CONDITIONS: Record<Condition, { label: string; unit: string }> = {
@@ -42,20 +43,30 @@ export function RulesTab({ data, onChange }: { data: RulesJson | undefined; onCh
   }
 
   async function remove(rule: RuleJson) {
-    if (rule.source === "custom" && !window.confirm(`Delete the rule “${rule.label}”?`)) return;
+    const own = rule.source !== "default";
+    if (own && !window.confirm(`Delete the ${rule.source === "watch" ? "watch" : "rule"} “${rule.label}”?`)) return;
     const response = await fetch(`/api/patrol/rules/${rule.name}`, { method: "DELETE" });
     if (!response.ok) toast.error((await response.json()).error ?? "Could not change the rule");
-    else toast.success(rule.source === "custom" ? "Rule deleted" : "Reset to the reviewed default");
+    else toast.success(own ? (rule.source === "watch" ? "Watch deleted" : "Rule deleted") : "Reset to the reviewed default");
     onChange();
   }
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
-          Each rule watches one metric and fires when it moves against its past, its trend or its peers. Defaults are reviewed YAML in the repo; changes here are
-          saved on top and used from the next run. New rules can use any existing metric; new metrics (SQL) go through code review.
-        </p>
+        <div className="max-w-2xl space-y-1.5 text-xs leading-relaxed text-muted-foreground">
+          <p>
+            Each rule watches one metric and fires when it crosses a threshold or moves against its past, its trend or its peers. The multifamily rules are reviewed
+            YAML in the repo; changes here are saved on top and used from the next run.
+          </p>
+          <p className="flex items-start gap-1.5">
+            <MessageSquareText className="mt-0.5 size-3.5 shrink-0 text-primary" />
+            <span>
+              <span className="font-medium text-foreground">Watch any spreadsheet:</span> in chat, ask “keep an eye on…” about any table you uploaded. The analyst
+              writes the rule, shows what it would flag today, and adds it here once you confirm.
+            </span>
+          </p>
+        </div>
         <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
           <Plus className="size-3.5" /> Add rule
         </Button>
@@ -86,17 +97,23 @@ export function RulesTab({ data, onChange }: { data: RulesJson | undefined; onCh
             </tr>
           </thead>
           <tbody className="divide-y">
-            {data.rules.map((rule) => (
+            {[...data.rules].sort((a, b) => Number(b.source === "watch") - Number(a.source === "watch")).map((rule) => (
               <tr key={rule.name} className={cn("align-top", !rule.enabled && "bg-muted/30 text-muted-foreground")}>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium text-foreground">{rule.label}</span>
                     {rule.source === "custom" && <Badge variant="secondary" className="font-normal">Custom</Badge>}
+                    {rule.source === "watch" && (
+                      <Badge variant="secondary" className="gap-1 bg-primary/10 font-normal text-primary">
+                        <MessageSquareText className="size-3" /> From chat
+                      </Badge>
+                    )}
                     {rule.overridden && <Badge variant="outline" className="font-normal">Edited</Badge>}
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    <code className="text-[11px]">{rule.name}</code> · {rule.metricDescription}
+                    {rule.source === "watch" ? rule.metricDescription : <><code className="text-[11px]">{rule.name}</code> · {rule.metricDescription}</>}
                   </p>
+                  {rule.watch && <WatchDetails watch={rule.watch} />}
                 </td>
                 <td className="px-3 py-3 text-xs">
                   {COMPARES[rule.compare]}
@@ -135,8 +152,8 @@ export function RulesTab({ data, onChange }: { data: RulesJson | undefined; onCh
                   <Switch checked={rule.enabled} onCheckedChange={(enabled) => void patch(rule, { enabled }, enabled ? "Rule on" : "Rule off")} />
                 </td>
                 <td className="px-1 py-3">
-                  {rule.source === "custom" ? (
-                    <Button variant="ghost" size="icon" className="size-7" title="Delete rule" onClick={() => void remove(rule)}>
+                  {rule.source !== "default" ? (
+                    <Button variant="ghost" size="icon" className="size-7" title={rule.source === "watch" ? "Delete watch" : "Delete rule"} onClick={() => void remove(rule)}>
                       <Trash2 className="size-3.5" />
                     </Button>
                   ) : (
@@ -180,6 +197,23 @@ function ThresholdInput({ condition, value, direction, onSave }: { condition: Co
       />
       {unit && <span className="text-muted-foreground">{unit}</span>}
     </label>
+  );
+}
+
+/** Where a watch came from: the user's words, who set it up and when, and the SQL behind it (folded). */
+function WatchDetails({ watch }: { watch: NonNullable<RuleJson["watch"]> }) {
+  const when = watch.createdAt ? new Date(watch.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+  return (
+    <div className="mt-1.5 space-y-1 text-xs">
+      {watch.why && <p className="border-l-2 border-primary/30 pl-2 text-muted-foreground italic">“{watch.why}”</p>}
+      <details className="group text-muted-foreground">
+        <summary className="cursor-pointer select-none hover:text-foreground">
+          Set up in chat{watch.createdBy ? ` by ${watch.createdBy}` : ""}
+          {when ? ` · ${when}` : ""} · <span className="underline-offset-2 group-open:underline">SQL</span>
+        </summary>
+        <pre className="mt-1.5 max-h-48 overflow-auto rounded-md bg-muted/60 p-2 text-[11px] leading-relaxed whitespace-pre-wrap">{watch.metricSql}</pre>
+      </details>
+    </div>
   );
 }
 

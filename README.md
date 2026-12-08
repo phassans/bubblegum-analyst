@@ -17,6 +17,7 @@ An AI analyst for multifamily asset managers. Upload rent rolls, T12s or any spr
 | **One inbox for everything sent** | The web inbox lists every delivery, whether it went to the web, Teams or email (e.g. a reminder set in Teams), with failures and their reasons. |
 | **Persistent chats** | Server-owned history, reopen by URL, file focus restored. |
 | **Patrol: agents that look for problems and push them** | Rules scan the data, a planner agent turns symptoms into hypotheses, investigator agents test them in parallel with SQL, a critic agent re-checks every number, and only new, material findings are pushed with a dollar figure. Useful / Not useful / Snooze feed the next cycle. |
+| **Watches: patrol any spreadsheet, set up by chatting** | "Keep an eye on my inventory: tell me when an item drops below its reorder level." The analyst writes the rule over your table, shows what it would flag today, and saves it once you confirm. Patrol then checks it on every upload and daily, investigates each hit, has the critic verify it, and pushes it as a finding. See [docs/PATROL.md](docs/PATROL.md#watches-rules-from-chat-over-any-spreadsheet). |
 | **Long tasks from chat** | "Prepare a health report on Maple Court" is handed off (after you confirm the plan) to the same engine: parallel analysts, a writer, delivery to the inbox or Teams. Ask "how's my report going?" any time. |
 
 ## Architecture

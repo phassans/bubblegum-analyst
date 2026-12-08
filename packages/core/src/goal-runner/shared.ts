@@ -101,6 +101,9 @@ export function analysisTools(captured: string[], onQuery?: (purpose: string) =>
   };
 }
 
+/** How watch hits (rules the user set up in chat, over any table) are handled at every stage. */
+export const WATCH_GUIDANCE = `User watches: signals marked [watch] come from rules the user set up in chat over their own tables (sales, inventory, anything), not from the multifamily rules. The user explicitly asked to hear about them, so the question is not "is this costly?" but "does the condition really hold, and why?". The user chose the threshold: never dismiss a hit because the change looks normal, small or within usual variance to you; that judgement is theirs (say it in the brief if you think so). Reject only a data quirk (a partial period, a duplicate or total row, a value that does not reproduce). Check it is real, find the drivers behind it, and size it in dollars only when the data has money in it (otherwise impactUsdPerYear 0, which is fine for a watch). Say plainly what to do about it.`;
+
 export const DEFINITIONS = `Multifamily definitions (use exactly):
 - Vacancy % = units with status 'vacant' AND NOT is_pre_leased / all units at that property and as_of.
 - Delinquency % = SUM(past_due) / SUM(lease_rent) over occupied and notice units.

@@ -2,7 +2,7 @@ import { eq, gte } from "drizzle-orm";
 import { z } from "zod";
 import { db, findings, goalEvents, ruleSettings, type RuleSetting } from "../db";
 import { signalKey, type GoalEventDetail } from "../goals/types";
-import { RuleSchema, ThresholdSchema, type Rule, type RuleInput, type RuleSet } from "./engine";
+import { isWatchRule, RuleSchema, ThresholdSchema, WatchSchema, type Rule, type RuleInput, type RuleSet, type Watch } from "./engine";
 import { loadDefaultRuleSet } from "./defaults";
 
 /** What the web app may change on a default rule. Metric and comparison stay as reviewed. */
@@ -21,7 +21,9 @@ export const RulePatchSchema = z.object({
 export type RulePatch = z.infer<typeof RulePatchSchema>;
 
 export interface RuleView extends Rule {
-  source: "default" | "custom";
+  source: "default" | "custom" | "watch";
+  /** Watches only: the SQL, the user's ask, and who set it up from chat. */
+  watch?: Pick<Watch, "metricSql" | "why" | "createdBy" | "createdAt">;
   /** A default rule changed in the web app (Reset restores the YAML). */
   overridden: boolean;
   metricDescription: string;
@@ -34,7 +36,17 @@ const STATS_DAYS = 30;
 export async function effectiveRuleSet(): Promise<RuleSet> {
   const defaults = loadDefaultRuleSet();
   const settings = await db().select().from(ruleSettings);
-  return { metrics: defaults.metrics, rules: merge(defaults.rules, settings) };
+  // A watch brings its own metric (named after the watch, so it never collides with a reviewed one).
+  const watchMetrics = Object.fromEntries(watchesIn(settings).map((w) => [w.metric, { description: w.metricDescription, sql: w.metricSql }]));
+  return { metrics: { ...defaults.metrics, ...watchMetrics }, rules: merge(defaults.rules, settings) };
+}
+
+/** Watches stored among the rule settings (custom rules that carry their own SQL). */
+export function watchesIn(settings: RuleSetting[]): Watch[] {
+  return settings.filter((s) => s.custom && isWatchRule(s.name)).flatMap((s) => {
+    const parsed = WatchSchema.safeParse(s.definition);
+    return parsed.success ? [parsed.data] : [];
+  });
 }
 
 function merge(defaults: Rule[], settings: RuleSetting[]): Rule[] {
@@ -58,14 +70,19 @@ export const ruleService = {
     const stats = await ruleStats();
     const overridden = new Set(settings.filter((s) => !s.custom).map((s) => s.name));
     const customNames = new Set(settings.filter((s) => s.custom).map((s) => s.name));
+    const watches = new Map(watchesIn(settings).map((w) => [w.name, w]));
     return {
-      rules: rules.map((rule) => ({
-        ...rule,
-        source: customNames.has(rule.name) ? "custom" : "default",
-        overridden: overridden.has(rule.name),
-        metricDescription: defaults.metrics[rule.metric]?.description ?? rule.metric,
-        stats: { ...(stats.get(rule.name) ?? { signals: 0, confirmed: 0 }), days: STATS_DAYS },
-      })),
+      rules: rules.map((rule) => {
+        const watch = watches.get(rule.name);
+        return {
+          ...rule,
+          source: watch ? ("watch" as const) : customNames.has(rule.name) ? ("custom" as const) : ("default" as const),
+          ...(watch ? { watch: { metricSql: watch.metricSql, why: watch.why, createdBy: watch.createdBy, createdAt: watch.createdAt } } : {}),
+          overridden: overridden.has(rule.name),
+          metricDescription: watch?.metricDescription ?? defaults.metrics[rule.metric]?.description ?? rule.metric,
+          stats: { ...(stats.get(rule.name) ?? { signals: 0, confirmed: 0 }), days: STATS_DAYS },
+        };
+      }),
       metrics: Object.entries(defaults.metrics).map(([name, m]) => ({ name, description: m.description })),
     };
   },
@@ -76,7 +93,9 @@ export const ruleService = {
     const defaults = loadDefaultRuleSet();
     const existing = await db().query.ruleSettings.findFirst({ where: eq(ruleSettings.name, name) });
     if (existing?.custom) {
-      const rule = RuleSchema.parse({ ...existing.definition, ...parsed, when: { ...(existing.definition as Rule).when, ...parsed.when } });
+      // A watch keeps its SQL and the user's ask: parse with the schema that knows them.
+      const schema = isWatchRule(name) ? WatchSchema : RuleSchema;
+      const rule = schema.parse({ ...existing.definition, ...parsed, when: { ...(existing.definition as Rule).when, ...parsed.when } });
       await db().update(ruleSettings).set({ definition: rule, updatedAt: new Date() }).where(eq(ruleSettings.name, name));
       return;
     }

@@ -5,6 +5,7 @@ import { isEmailConfigured } from "../config";
 import type { Destination } from "../db";
 import { isValidEmail, teamsDestinations, upsertDestination } from "../delivery";
 import { findingBrief, findingDetail, findingTitle, goalService } from "../goals";
+import { effectiveRuleSet, listWatches, previewWatch, removeWatch, saveWatch, watchedTables, WatchInputSchema } from "../rules";
 import { formatInZone, nextRun, type Cadence, type ScheduleAction, type ScheduleService } from "../schedules";
 import type { QueryResult } from "../query";
 import type { AgentContext } from "./context";
@@ -64,8 +65,13 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
           const [tables, allUploads] = await Promise.all([catalog.listTables(scope), catalog.listUploads()]);
           const uploads = scope?.uploadIds ? allUploads.filter((u) => scope.uploadIds!.includes(u.id)) : allUploads;
           if (tables.length === 0) return { tables: [], uploads: [], hint: "No data in scope. Ask the user to upload or select a spreadsheet." };
-          const profiles = await catalog.withDatabase((database) => profileTables(database, tables), { scope });
+          const [profiles, ruleSet] = await Promise.all([catalog.withDatabase((database) => profileTables(database, tables), { scope }), effectiveRuleSet()]);
+          const covered = watchedTables(ruleSet.rules, ruleSet.metrics);
           return {
+            patrol: {
+              watchedTables: tables.filter((t) => covered.has(t.name)).map((t) => t.name),
+              notWatched: tables.filter((t) => !covered.has(t.name)).map((t) => t.name),
+            },
             scope: scope?.uploadIds ? `Only ${uploads.length} selected file(s)` : "All uploaded data",
             tables: profiles,
             uploads: uploads.map((u) => ({ file: u.fileName, summary: u.summary, notes: u.notes })),
@@ -248,7 +254,7 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
 
     run_patrol: tool({
       description:
-        "Start a patrol cycle now: rules scan the latest data, analysts investigate what fired, a critic checks, and only new, material findings are pushed (to Teams if connected, else the web inbox).",
+        "Start a patrol cycle now: rules scan the latest data, analysts investigate what fired, a critic checks, and only new findings are pushed (material ones for the built-in rules; every confirmed hit for the user's watches), to Teams if connected, else the web inbox.",
       inputSchema: z.object({}),
       execute: () =>
         safely(async () => {
@@ -256,8 +262,38 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
             ...(await goalService.patrolInput("asked in chat")),
             ownerDestinationId: context.destination.id,
           });
-          return { id: started.id, expected: "about 1-2 minutes; findings are pushed only if new and material" };
+          return { id: started.id, expected: "about 1-2 minutes; new findings are pushed (watch hits whatever their dollar value)" };
         }),
+    }),
+
+    preview_watch: tool({
+      description:
+        "Check a proposed watch (a patrol rule over any table, set up from chat) against the current data without saving it: validates the SQL and the conditions, and returns what it would flag today. Errors explain what to fix.",
+      inputSchema: WatchInputSchema,
+      execute: (input) => safely(() => previewWatch(input)),
+    }),
+
+    save_watch: tool({
+      description:
+        "Save a watch the user approved (after preview_watch and their yes). Patrol checks it on every upload and daily run; each hit is investigated, verified by the critic, and pushed as a finding.",
+      inputSchema: WatchInputSchema,
+      execute: (input) =>
+        safely(async () => {
+          const { name, preview } = await saveWatch(input, context.destination.label);
+          return { saved: name, flagsNow: preview.wouldFlagNow, next: "Offer to run patrol now (run_patrol) to see it work, or it runs on the next upload / daily patrol." };
+        }),
+    }),
+
+    list_watches: tool({
+      description: "List the watches set up from chat (patrol rules over the user's own tables).",
+      inputSchema: z.object({}),
+      execute: () => safely(async () => ({ watches: await listWatches() })),
+    }),
+
+    remove_watch: tool({
+      description: "Delete a watch by its name (from list_watches), when the user asks to stop watching something.",
+      inputSchema: z.object({ name: z.string() }),
+      execute: ({ name }) => safely(async () => (await removeWatch(name), { removed: name })),
     }),
 
     cancel_schedule: tool({

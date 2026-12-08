@@ -4,6 +4,7 @@ import { uploadSpreadsheet } from "@bubblegum/core/catalog";
 import { env } from "@bubblegum/core/config";
 import { upsertDestination } from "@bubblegum/core/delivery";
 import { FINDING_ASK_ACTION, FINDING_FEEDBACK_ACTION, findingBrief, findingDetail, findingUrl, goalService, parseFeedbackValue, patrolCardForGoal } from "@bubblegum/core/goals";
+import { isWatchFinding } from "@bubblegum/core/goals/brief";
 import { appendTurn, historyOf, teamsBot, type ConversationState, type TeamsBot } from "@bubblegum/core/teams";
 import type { ModelMessage } from "ai";
 import type { Message, Thread } from "chat";
@@ -39,7 +40,7 @@ function registerHandlers(bot: TeamsBot): TeamsBot {
         return;
       }
       const prompt = `Tell me about the patrol finding "${detail.title}" (finding id ${id}): what is behind it, and what should I do next? Keep it short and offer a few follow-up questions.`;
-      await answer(thread, event.user.fullName, prompt, { id, brief: findingBrief(detail), property: detail.finding.property });
+      await answer(thread, event.user.fullName, prompt, { id, brief: findingBrief(detail), ...(isWatchFinding(detail.finding) ? {} : { property: detail.finding.property }) });
     } catch (error) {
       console.error("Patrol card Ask failed", { findingId: id, error });
       await thread.post(`Sorry, I couldn't open that finding. It is on the Patrol page: ${findingUrl(id)}`).catch(() => {});

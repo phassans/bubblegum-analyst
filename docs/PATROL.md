@@ -27,7 +27,7 @@ Only one patrol runs at a time. An automatic trigger that finds one running wait
 
 | Stage | Kind | What it does | Code |
 |---|---|---|---|
-| **Scanner** | Code, no AI | Computes metrics over all uploaded rent rolls and T12s and applies the rules. Each rule compares a metric with its own previous version, its trailing average, or its peers, and emits a *signal* (a symptom, not a conclusion). | `packages/core/src/rules/engine.ts` |
+| **Scanner** | Code, no AI | Computes metrics over all uploaded rent rolls and T12s (and any table a watch covers) and applies the rules. Each rule compares a metric with a threshold, its own previous version, its trailing average, or its peers, and emits a *signal* (a symptom, not a conclusion). | `packages/core/src/rules/engine.ts` |
 | **Planner** | AI (orchestrator) | Reads the signals plus memory (what was already reported, what users dismissed) and proposes at most 4 hypotheses, connecting related symptoms ("vacancy up and make-ready costs up at one property → slow unit turns"). For a task, splits the goal into parallel sub-questions. | `goal-runner/planner.ts` |
 | **Investigators** | AI (executors), in parallel | Each gets one hypothesis and read-only SQL tools over the sealed DuckDB. It queries step by step, answers *did the hypothesis hold?* and *is something costing money here?* separately, and sizes the problem with a fixed method per finding kind. | `goal-runner/investigator.ts` |
 | **Critic** | Code checks, then AI | Code first: below materiality ($5k/yr), already reported (same scanner signal within 30 days, impact moved under 20%), or dismissed by a user. Then an AI skeptic recalculates by a different query path, looks for innocent explanations (true-ups, model or down units, data quirks), trims overclaiming and corrects the dollar figure. Code checks run again on the corrected figure. | `goal-runner/critic.ts` |
@@ -53,6 +53,23 @@ Defaults are reviewed YAML, contributed by pull request:
 ```
 
 The **Rules** tab on the Patrol page can turn a rule on or off, change thresholds and severity, and add new rules over the existing metrics. Those changes are stored in Postgres (`rule_settings`) on top of the YAML and used from the next run; **Reset** restores the reviewed default. New metrics (SQL) are not editable in the UI: they go through code review. Each rule shows the distinct problems it flagged in the last 30 days and how many the critic confirmed, so noisy rules are easy to spot.
+
+## Watches: rules from chat, over any spreadsheet
+
+The YAML rules cover rent rolls and T12s. A **watch** extends patrol to any table the user uploads (sales, inventory, budgets…), set up by chatting:
+
+> "Keep an eye on my inventory and tell me whenever an item drops below its reorder level."
+
+1. The analyst writes the metric SQL (`property` = the thing watched, e.g. a SKU or a rep; `subject`; `period` from a date column in the data, or `'current'`; `value`) and picks a comparison: `threshold` (the latest value alone, no history needed), `previous_version`, `trailing_avg` or `portfolio_peers`.
+2. `preview_watch` checks it against today's data before anything is saved: the SQL runs (SELECT only, enforced by DuckDB's parser), returns the right columns, has history if the comparison needs it, and flags at most 15 things (more is noise: tighten or aggregate). The user sees the rule in plain words and what it would flag today.
+3. Only after the user says yes, `save_watch` stores it as a custom rule carrying its own SQL (`rule_settings`, name prefixed `watch_`, no schema change). It appears in the Rules tab marked **From chat**, with the user's words and the SQL, and can be tuned, turned off or deleted there or in chat (`list_watches`, `remove_watch`).
+
+From then on it runs with the built-in rules on every upload and daily run, through the same planner, investigators and critic, with three differences:
+- **Every hit is investigated.** The planner is capped at 4 hypotheses; any watch hit it leaves out gets its own work item in code (`uncoveredWatches`), unless the user dismissed or snoozed it or it was reported in the last 30 days.
+- **No dollar threshold.** The user asked to hear about the condition, so the $5k/yr materiality check does not apply; the investigator and critic check it is real (not a partial period, duplicate or total row) and explain why it happened, sizing it in dollars only when the data has money in it.
+- **A broken watch never breaks patrol.** If a watch's SQL stops working (its file re-uploaded with other columns), that watch is skipped with a note in the run log, and its open findings are not resolved, because nothing was checked.
+
+Uploads replace a file of the same name rather than versioning it, so watches over generic data compare periods *inside* the data (e.g. weekly revenue from a date column), or use a threshold or peers.
 
 ## Memory and feedback
 

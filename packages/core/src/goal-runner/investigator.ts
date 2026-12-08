@@ -3,7 +3,8 @@ import { z } from "zod";
 import { env } from "../config";
 import type { Goal } from "../db";
 import { FINDING_KINDS, type Investigation, type WorkItem } from "../goals/types";
-import { analysisTools, budgetStop, DEFINITIONS, INVESTIGATOR_STEPS, recordEvent } from "./shared";
+import { isWatchSignal } from "../rules";
+import { analysisTools, budgetStop, DEFINITIONS, INVESTIGATOR_STEPS, recordEvent, WATCH_GUIDANCE } from "./shared";
 
 const ResultSchema = z.object({
   hypothesisHeld: z.boolean().describe("Did the hypothesis, as worded, turn out true?"),
@@ -29,10 +30,15 @@ export async function investigate(goal: Goal, item: WorkItem): Promise<Investiga
   const sql: string[] = [];
   await recordEvent(goal.id, { role: "investigator", workItemId: item.id, status: "started" });
   const notes: Promise<void>[] = [];
+  const watch = (item.signals ?? (item.signal ? [item.signal] : [])).some(isWatchSignal);
   const agent = new ToolLoopAgent({
     model: env().CHAT_MODEL,
-    instructions: `You are an investigator for a multifamily asset manager. ${
-      goal.kind === "patrol"
+    instructions: `You are an investigator for ${watch ? "a business user" : "a multifamily asset manager"}. ${
+      goal.kind === "patrol" && watch
+        ? `This assignment is a hit of a watch the user set up. Confirm with SQL that the condition really holds, then find why: the drivers behind it (which items, periods, people or categories), and what changed.
+problemFound is true when the condition holds and is not a data quirk, even if the change looks like normal variance to you (say so in the evidence); false only when it is a quirk (partial period, duplicate or total rows) or no longer holds.
+${WATCH_GUIDANCE}`
+        : goal.kind === "patrol"
         ? `Test one hypothesis with SQL and put a dollar figure on the problem behind it.
 The hypothesis is a starting point. Answer two questions separately: did the hypothesis hold, and is something costing money here? A wrong cause with a real cost (e.g. "pre-leases fell through" rather than "a wave of move-outs"; "broad-based delinquency" rather than "a few large balances") means hypothesisHeld false and problemFound true; describe the cause the data shows. A link the data cannot show is a limit to note in the evidence, not a reason to say no problem. problemFound is false only when nothing costly is happening or an innocent explanation (renovation, model units, an annual true-up that reverses) accounts for it.
 impactUsdPerYear: computed with SQL using the dollar sizing method for the kind (below). Never 0 when problemFound is true. Never double count.`

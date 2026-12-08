@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { env } from "../config";
 import { db, findings, type Finding } from "../db";
-import { namesProperty, parseFindingBody } from "./brief";
+import { isWatchFinding, namesProperty, parseFindingBody } from "./brief";
 import type { FindingFeedback } from "./types";
 
 /** Button action id for "Ask": the bot starts a conversation about the finding (value: finding id). */
@@ -30,7 +30,8 @@ export const patrolTitle = (sent: number, resolved: number) =>
 
 export const patrolSummary = (sent: Finding[]) => {
   const total = sent.reduce((sum, f) => sum + f.impactUsdPerYear, 0);
-  return `Patrol checked the latest data and found ${sent.length} issue${sent.length === 1 ? "" : "s"} worth about ${money(total)} a year if nothing changes.`;
+  const worth = total > 0 ? ` worth about ${money(total)} a year if nothing changes` : " to look at";
+  return `Patrol checked the latest data and found ${sent.length} issue${sent.length === 1 ? "" : "s"}${worth}.`;
 };
 
 const FEEDBACK_DONE: Record<FindingFeedback, string> = {
@@ -72,7 +73,13 @@ export function patrolCard(sent: Finding[], held: number, resolved: Finding[] = 
       spacing: "Large",
       items: [
         { type: "TextBlock", text: `${i + 1}. ${findingTitle(f)}`, weight: "Bolder", wrap: true },
-        { type: "TextBlock", text: `~${money(f.impactUsdPerYear)}/yr · ${f.confidence} confidence · checked by the critic`, isSubtle: true, spacing: "None", wrap: true },
+        {
+          type: "TextBlock",
+          text: `${f.impactUsdPerYear > 0 ? `~${money(f.impactUsdPerYear)}/yr` : isWatchFinding(f) ? "From your watch" : "No dollar figure"} · ${f.confidence} confidence · checked by the critic`,
+          isSubtle: true,
+          spacing: "None",
+          wrap: true,
+        },
         ...briefBlocks(f.body),
         ...(f.feedback ? [{ type: "TextBlock", text: FEEDBACK_DONE[f.feedback], isSubtle: true, wrap: true }] : []),
         { type: "ActionSet", actions },

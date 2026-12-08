@@ -4,7 +4,8 @@ import { env } from "../config";
 import { db, findings, type Finding, type Goal } from "../db";
 import { composeFindingBody, FindingBriefSchema, PLAIN_HEADLINE } from "../goals/brief";
 import { fingerprintOf, type FindingVerdict, type Investigation } from "../goals/types";
-import { analysisTools, budgetStop, DEFINITIONS, overBudget, recordEvent } from "./shared";
+import { isWatchSignal } from "../rules";
+import { analysisTools, budgetStop, DEFINITIONS, overBudget, recordEvent, WATCH_GUIDANCE } from "./shared";
 
 /** Below this annual impact a finding is not worth interrupting someone for. */
 export const MATERIALITY_USD_PER_YEAR = 5_000;
@@ -16,7 +17,7 @@ const VerdictSchema = z.object({
   verdict: z.enum(["approved", "rejected"]),
   reason: z.string().describe("One or two sentences: what you recalculated and what you found"),
   headline: z.string().describe(PLAIN_HEADLINE),
-  brief: FindingBriefSchema.describe("How the finding reads for a busy asset manager: three plain lines first, evidence after"),
+  brief: FindingBriefSchema.describe("How the finding reads for a busy manager: three plain lines first, evidence after"),
   impactUsdPerYear: z
     .number()
     .describe("The annual impact you can stand behind: annualise only what recurs (lost rent continues; a one-time spike counts once)"),
@@ -61,6 +62,7 @@ async function critiqueWithAgent(goal: Goal, investigation: Investigation, memor
 3. Check the claims match the evidence; rewrite the headline so it claims no more than the numbers prove.
 4. Check the dollar figure follows the sizing method for its kind (below); recompute it with that method if not, or if it is 0.
 Reject if the number does not reproduce, an innocent explanation accounts for it, or the evidence is too thin. Otherwise approve.
+${isWatch(investigation) ? `${WATCH_GUIDANCE}\nThis finding is a watch hit: approve it when the user's condition really holds in the data, even with no dollar figure.` : ""}
 ${DEFINITIONS}`,
     tools: analysisTools(sql),
     output: Output.object({ schema: VerdictSchema }),
@@ -96,8 +98,9 @@ export function codeChecks(
   options: { requireSized?: boolean } = {},
 ): { verdict: FindingVerdict; reason: string } | null {
   // Before the critic, an unsized finding (0) passes so the critic can size it; after it, 0 is immaterial.
+  // A watch hit is exempt: the user asked to hear about that condition, whatever it is worth.
   const sized = options.requireSized || investigation.impactUsdPerYear > 0;
-  if (sized && investigation.impactUsdPerYear < MATERIALITY_USD_PER_YEAR) {
+  if (!isWatch(investigation) && sized && investigation.impactUsdPerYear < MATERIALITY_USD_PER_YEAR) {
     return { verdict: "suppressed", reason: `Below the $${MATERIALITY_USD_PER_YEAR.toLocaleString("en-US")}/yr materiality threshold.` };
   }
   // The same problem, however it was worded or framed: same fingerprint, or any scanner signal in common.
@@ -116,6 +119,11 @@ export function codeChecks(
     }
   }
   return null;
+}
+
+/** True when the finding explains a signal from a watch the user set up in chat. */
+function isWatch(investigation: Pick<Investigation, "signal" | "signals">): boolean {
+  return (investigation.signals ?? (investigation.signal ? [investigation.signal] : [])).some(isWatchSignal);
 }
 
 async function save(

@@ -59,3 +59,6 @@ export function parseFindingBody(body: string): FindingBrief | null {
     .filter(Boolean);
   return { happening, matters, action, evidence };
 }
+
+/** A finding from a watch the user set up in chat (its rule name starts with watch_; see rules/engine.ts). */
+export const isWatchFinding = (finding: { signalKeys: readonly string[] }) => finding.signalKeys.some((key) => key.startsWith("watch_"));

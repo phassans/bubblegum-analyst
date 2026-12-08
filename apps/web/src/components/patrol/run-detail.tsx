@@ -15,7 +15,7 @@ import type { FindingJson, GoalJson } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DeliveryBadge } from "@/components/activity/delivery-badge";
 import { StatusBadge } from "./run-card";
-import { namesProperty } from "@bubblegum/core/goals/brief";
+import { isWatchFinding, namesProperty } from "@bubblegum/core/goals/brief";
 import { FindingBriefView } from "./finding-brief";
 import { FindingStatusBadge } from "./finding-status";
 
@@ -277,7 +277,7 @@ export function FindingCard({ finding, onChange, source }: { finding: FindingJso
         <p className="min-w-0 flex-1 text-sm font-medium">
           {namesProperty(finding.headline, finding.property) ? finding.headline : `${finding.property}: ${finding.headline}`}
         </p>
-        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{money(finding.impactUsdPerYear)}/yr</span>
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{finding.impactUsdPerYear > 0 ? `${money(finding.impactUsdPerYear)}/yr` : isWatchFinding(finding) ? "Your watch" : ""}</span>
       </div>
       {source && <p className="mt-1 text-[11px] text-muted-foreground">{source}</p>}
       {finding.verdict === "approved" ? (

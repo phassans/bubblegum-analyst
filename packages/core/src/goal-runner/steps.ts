@@ -24,8 +24,10 @@ export async function beginGoal(goalId: string): Promise<GoalKind> {
 }
 
 export async function scanStep(goalId: string): Promise<Signal[]> {
-  const { signals, checked } = await scanWithCoverage(await effectiveRuleSet());
+  const { signals, checked, errors } = await scanWithCoverage(await effectiveRuleSet());
   await recordEvent(goalId, { role: "scanner", signals });
+  // A watch whose SQL no longer runs (its file was re-uploaded with other columns) is skipped, visibly.
+  for (const error of errors) await recordEvent(goalId, { role: "system", message: `Skipped watch ${error.slice(0, 300)}` });
   // Earlier findings whose rules no longer fire are resolved now, and announced by this run's publisher.
   await resolveCleared(goalId, new Set(signals.map(signalKey)), checked);
   return signals;
