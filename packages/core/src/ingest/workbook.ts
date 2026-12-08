@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import type { SourceFile } from "./types";
-import { isBlankRow, type Grid, type RawCell } from "./cells";
+import { isBlank, isBlankRow, type Grid, type RawCell } from "./cells";
 import { IngestError } from "./errors";
 import { detectSpreadsheetKind } from "./file-type";
 
@@ -50,7 +50,22 @@ function readGrid(worksheet: XLSX.WorkSheet | undefined): Grid {
   });
   const grid = rows.map((row) => row.map(toRawCell));
   while (grid.length > 0 && isBlankRow(grid[grid.length - 1] ?? [])) grid.pop();
-  return grid;
+  return withoutLeadingBlankColumns(grid);
+}
+
+/**
+ * Drops columns that are empty in every row at the left of a sheet, so a report indented by a column or two
+ * still has its section headings ("Future Residents", "Summary Groups") and totals labels in the first column.
+ */
+export function withoutLeadingBlankColumns(grid: Grid): Grid {
+  // A loop, not Math.min(...): spreading hundreds of thousands of rows overflows the stack.
+  let skip = Infinity;
+  for (const row of grid) {
+    const first = row.findIndex((cell) => !isBlank(cell));
+    if (first >= 0 && first < skip) skip = first;
+    if (skip === 0) return grid;
+  }
+  return Number.isFinite(skip) && skip > 0 ? grid.map((row) => row.slice(skip)) : grid;
 }
 
 function toRawCell(value: unknown): RawCell {

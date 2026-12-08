@@ -102,7 +102,9 @@ async function ingestAttachments(message: Message): Promise<string | undefined> 
       try {
         const bytes = new Uint8Array(await file.fetchData!());
         const outcome = await uploadSpreadsheet({ fileName: file.name!, bytes });
-        return `[Uploaded ${outcome.fileName}: ${outcome.summary}]`;
+        // Near-miss notes ("looks like a rent roll, but…") matter in Teams too: patrol won't scan that file.
+        const warnings = outcome.notes.filter((note) => note.includes("looks like"));
+        return `[Uploaded ${outcome.fileName}: ${outcome.summary}${warnings.length ? `. Note: ${warnings.join(" ")}` : ""}]`;
       } catch (error) {
         return `[Could not read ${file.name}: ${error instanceof Error ? error.message : String(error)}]`;
       }
