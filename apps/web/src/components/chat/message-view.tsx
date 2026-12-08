@@ -40,8 +40,48 @@ export function MessageView({ message, question = "Analyst answer", complete = t
           if (part.type.startsWith("tool-")) return <ToolPart key={i} part={part as ToolPartLike} />;
           return null;
         })}
+        {complete && <Sources message={message} />}
         {complete && answerText(message) && <MessageActions messageId={message.id} question={question} answer={answerText(message)} targets={shareTargets} />}
       </div>
+    </div>
+  );
+}
+
+/** The tables (and the files behind them) the answer's queries read: retrieval picked them, so show it. */
+export function sourcesOf(message: UIMessage): { table: string; files: string[] }[] {
+  const byTable = new Map<string, Set<string>>();
+  for (const part of message.parts) {
+    if (!part.type.startsWith("tool-")) continue;
+    const output = (part as { output?: { sources?: { table: string; files: string[] }[] } }).output;
+    for (const s of output?.sources ?? []) byTable.set(s.table, new Set([...(byTable.get(s.table) ?? []), ...s.files]));
+  }
+  return [...byTable].map(([table, files]) => ({ table, files: [...files] }));
+}
+
+function Sources({ message }: { message: UIMessage }) {
+  // Labelled by file, which is what people know; a table built from many files (e.g. every rent roll) by table.
+  const chips = new Map<string, { tables: string[]; files: string[] }>();
+  for (const s of sourcesOf(message)) {
+    const label = s.files.length === 1 ? s.files[0]! : s.files.length > 1 ? `${s.table} · ${s.files.length} files` : s.table;
+    const chip = chips.get(label) ?? { tables: [], files: s.files };
+    chip.tables.push(s.table);
+    chips.set(label, chip);
+  }
+  if (chips.size === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      <span>Answered from</span>
+      {[...chips].map(([label, chip]) => (
+        <span
+          key={label}
+          title={`Table${chip.tables.length > 1 ? "s" : ""} ${chip.tables.join(", ")}${chip.files.length > 0 ? `, from ${chip.files.join(", ")}` : ""}`}
+          className="inline-flex max-w-80 items-center gap-1 rounded-full border bg-muted/40 px-2 py-0.5"
+        >
+          <FileSpreadsheet className="size-3 shrink-0" />
+          <span className="truncate font-medium text-foreground">{label}</span>
+          {chip.tables.length > 1 && <span className="shrink-0">· {chip.tables.length} sheets</span>}
+        </span>
+      ))}
     </div>
   );
 }

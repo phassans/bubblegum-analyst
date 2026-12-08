@@ -11,7 +11,7 @@ export function buildInstructions(context: AgentContext): string {
 Now: ${local} (${context.timezone}). Channel: ${context.channel}.${context.scope?.uploadIds ? `\nThe user has focused this chat on ${context.scope.uploadIds.length} selected file(s); describe_data and run_sql see only those. Mention the focus when it limits an answer. Tables outside the focus are listed by describe_data for schedules only: preview a schedule query with run_sql allData: true.` : ""}
 
 ## How to answer data questions
-- Call describe_data first in a conversation to learn the tables, columns and exact values. Never guess table or column names.
+- Call describe_data first in a conversation to learn the tables, columns and exact values. Never guess table or column names. When it says there are too many tables to describe, call find_tables with the question's key terms and synonyms (e.g. "revenue sales amount region"), then describe_data with the 1-4 tables you need. Search again when a later question is about different data.
 - Use run_sql (DuckDB dialect, SELECT only) to compute every number you state. Never estimate or do arithmetic in your head when SQL can do it.
 - If a query fails, read the error, fix the SQL and retry.
 - Default to the latest as_of date for rent-roll questions unless the user asks about a trend or a specific date.

@@ -3,7 +3,16 @@ import { createAnalystAgent, type AgentContext } from "@bubblegum/core/agent";
 import { uploadSpreadsheet } from "@bubblegum/core/catalog";
 import { env } from "@bubblegum/core/config";
 import { upsertDestination } from "@bubblegum/core/delivery";
-import { FINDING_ASK_ACTION, FINDING_FEEDBACK_ACTION, findingBrief, findingDetail, findingUrl, goalService, parseFeedbackValue, patrolCardForGoal } from "@bubblegum/core/goals";
+import {
+  FINDING_ASK_ACTION,
+  FINDING_FEEDBACK_ACTION,
+  findingBrief,
+  findingDetail,
+  findingUrl,
+  goalService,
+  parseFeedbackValue,
+  patrolCardForGoal,
+} from "@bubblegum/core/goals";
 import { formatAttachmentNote } from "@bubblegum/core/catalog/attachment-note";
 import { isWatchFinding } from "@bubblegum/core/goals/brief";
 import { appendTurn, historyOf, teamsBot, type ConversationState, type TeamsBot } from "@bubblegum/core/teams";
@@ -41,7 +50,11 @@ function registerHandlers(bot: TeamsBot): TeamsBot {
         return;
       }
       const prompt = `Tell me about the patrol finding "${detail.title}" (finding id ${id}): what is behind it, and what should I do next? Keep it short and offer a few follow-up questions.`;
-      await answer(thread, event.user.fullName, prompt, { id, brief: findingBrief(detail), ...(isWatchFinding(detail.finding) ? {} : { property: detail.finding.property }) });
+      await answer(thread, event.user.fullName, prompt, {
+        id,
+        brief: findingBrief(detail),
+        ...(isWatchFinding(detail.finding) ? {} : { property: detail.finding.property }),
+      });
     } catch (error) {
       console.error("Patrol card Ask failed", { findingId: id, error });
       await thread.post(`Sorry, I couldn't open that finding. It is on the Patrol page: ${findingUrl(id)}`).catch(() => {});
@@ -69,9 +82,7 @@ function registerHandlers(bot: TeamsBot): TeamsBot {
       }
     } catch (error) {
       console.error("Patrol card feedback failed", { findingId: parsed.findingId, error });
-      await event.thread
-        ?.post(`Sorry, I couldn't record that. You can mark it on its page: ${findingUrl(parsed.findingId)}`)
-        .catch(() => {});
+      await event.thread?.post(`Sorry, I couldn't record that. You can mark it on its page: ${findingUrl(parsed.findingId)}`).catch(() => {});
     }
   });
   return bot;
@@ -93,7 +104,23 @@ async function answer(thread: Thread, author: string | undefined, text: string, 
     abortSignal: thread.signal,
   });
   await thread.post(result.fullStream);
+  const sources = sourcesLine(await result.steps);
+  if (sources) await thread.post(sources);
   await saveTurn(thread, state, text, await result.responseMessages);
+}
+
+/** "Answered from …": the tables the answer's queries read, as the web shows under each answer. */
+function sourcesLine(steps: { toolResults: { output: unknown }[] }[]): string | undefined {
+  const byTable = new Map<string, Set<string>>();
+  for (const step of steps) {
+    for (const r of step.toolResults) {
+      const sources = (r.output as { sources?: { table: string; files: string[] }[] } | undefined)?.sources ?? [];
+      for (const s of sources) byTable.set(s.table, new Set([...(byTable.get(s.table) ?? []), ...s.files]));
+    }
+  }
+  if (byTable.size === 0) return undefined;
+  const list = [...byTable].map(([table, files]) => (files.size > 0 ? `${table} (${[...files].slice(0, 2).join(", ")})` : table)).join(" · ");
+  return `_Answered from ${list}_`;
 }
 
 async function ingestAttachments(message: Message): Promise<string | undefined> {

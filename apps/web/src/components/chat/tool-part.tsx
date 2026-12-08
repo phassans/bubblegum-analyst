@@ -31,7 +31,7 @@ export function ToolPart({ part }: { part: ToolPartLike }) {
   if (name === "create_schedule" && output && !output.error) return <ScheduleCreated output={output} />;
 
   const label = TOOL_LABELS[name] ?? name;
-  const detail = typeof input.purpose === "string" ? input.purpose : undefined;
+  const detail = typeof input.purpose === "string" ? input.purpose : typeof input.query === "string" ? `“${input.query}”` : undefined;
 
   return (
     <Collapsible className="rounded-md border bg-background text-xs">
@@ -83,6 +83,7 @@ function ScheduleCreated({ output }: { output: Output }) {
 
 const TOOL_LABELS: Record<string, string> = {
   describe_data: "Reading the data catalog",
+  find_tables: "Finding the right tables",
   run_sql: "Query",
   make_chart: "Chart",
   create_schedule: "Creating schedule",

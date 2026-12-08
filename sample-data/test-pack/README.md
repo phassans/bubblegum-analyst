@@ -63,3 +63,18 @@ checked by the critic. Delete a watch in Patrol → Rules (trash icon) or say "s
 
 - "Every Monday at 9am send me revenue by region from the Q4 sales report" → a report schedule (confirm first).
 - "Remind me in 2 minutes to reorder item 6" → arrives in the inbox (or Teams).
+
+## 4. Many files: the analyst finds the right table
+
+`many-files/` holds 15 more business spreadsheets (marketing, invoices, fleet, energy, surveys…). Upload them all
+with the files above (20+ tables), choose **Use all data**, and ask without selecting anything. With more than 8
+tables the analyst no longer reads every table's description: it searches for the tables a question is about
+(names, columns, file names, property names) and describes only those. Each answer ends with **Answered from**
+and the files it used; Teams adds the same line.
+
+| Ask | Expected source | Expected |
+|---|---|---|
+| What's our average NPS score? | Survey_Responses.csv (found by search: "NPS" is a column, not a file name) | 4.7 on 0–10; standard NPS −53.3 |
+| Which vendors have unpaid invoices? | Vendor_Invoices.csv | 4 vendors, Initech owes the most |
+| How much did we spend on electricity at Plant 1? | Energy_Usage.csv | $343,304, Jan–Nov 2026 |
+| Compare order amount by country with Q4 revenue by region | Orders_and_Customers.xlsx (2 sheets), Q4_Sales_Report.xlsx | Says the two can't be joined; shows both |

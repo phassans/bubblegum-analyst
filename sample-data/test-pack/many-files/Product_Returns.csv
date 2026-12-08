@@ -1,0 +1,148 @@
+Return ID,Product,Return Date,Reason,Refund Amount
+R-119,Widget,2026-09-02,Changed mind,386
+R-431,Widget,2026-11-21,Wrong size,96
+R-371,Gadget,2026-10-15,Damaged,360
+R-415,Gizmo,2026-10-30,Wrong size,310
+R-612,Widget,2026-11-06,Damaged,215
+R-603,Gizmo,2026-10-10,Damaged,267
+R-337,Widget,2026-11-12,Damaged,301
+R-767,Widget,2026-11-29,Wrong size,332
+R-954,Gizmo,2026-11-08,Damaged,192
+R-791,Gizmo,2026-10-28,Wrong size,293
+R-348,Widget,2026-10-02,Changed mind,316
+R-617,Widget,2026-10-02,Changed mind,225
+R-374,Gadget,2026-09-04,Changed mind,178
+R-199,Widget,2026-09-23,Damaged,118
+R-482,Gizmo,2026-11-20,Wrong size,226
+R-835,Gadget,2026-10-30,Damaged,200
+R-378,Widget,2026-10-02,Changed mind,306
+R-549,Gizmo,2026-10-06,Wrong size,27
+R-876,Gadget,2026-09-10,Damaged,170
+R-685,Widget,2026-11-11,Wrong size,370
+R-465,Widget,2026-10-02,Damaged,27
+R-749,Widget,2026-11-11,Changed mind,53
+R-151,Gizmo,2026-09-09,Changed mind,286
+R-309,Widget,2026-10-22,Wrong size,242
+R-100,Gadget,2026-10-04,Changed mind,288
+R-160,Widget,2026-11-07,Wrong size,43
+R-311,Widget,2026-09-13,Changed mind,265
+R-761,Gizmo,2026-11-01,Wrong size,222
+R-883,Gizmo,2026-11-23,Damaged,373
+R-548,Widget,2026-09-03,Damaged,326
+R-167,Gadget,2026-09-14,Damaged,282
+R-559,Gadget,2026-09-05,Changed mind,79
+R-941,Gadget,2026-10-18,Changed mind,240
+R-262,Gadget,2026-10-04,Damaged,190
+R-183,Gizmo,2026-09-23,Wrong size,153
+R-279,Gizmo,2026-09-27,Changed mind,399
+R-939,Widget,2026-11-11,Damaged,348
+R-904,Gizmo,2026-10-19,Changed mind,268
+R-508,Gizmo,2026-10-06,Wrong size,218
+R-515,Gadget,2026-09-01,Wrong size,215
+R-158,Gadget,2026-09-08,Changed mind,265
+R-161,Widget,2026-10-30,Damaged,96
+R-493,Widget,2026-11-24,Damaged,30
+R-604,Widget,2026-09-05,Wrong size,191
+R-683,Widget,2026-11-13,Changed mind,121
+R-539,Widget,2026-11-25,Changed mind,327
+R-653,Gizmo,2026-10-25,Damaged,229
+R-421,Widget,2026-09-12,Damaged,71
+R-705,Gadget,2026-11-07,Wrong size,320
+R-900,Gadget,2026-11-27,Wrong size,54
+R-708,Gizmo,2026-10-01,Changed mind,196
+R-118,Gadget,2026-11-17,Changed mind,93
+R-567,Gadget,2026-10-22,Wrong size,61
+R-215,Gadget,2026-10-18,Wrong size,48
+R-451,Gizmo,2026-10-08,Damaged,188
+R-948,Widget,2026-11-21,Damaged,116
+R-509,Widget,2026-11-24,Damaged,220
+R-800,Widget,2026-11-15,Changed mind,318
+R-964,Widget,2026-10-20,Wrong size,207
+R-388,Widget,2026-09-20,Changed mind,208
+R-226,Gadget,2026-10-14,Wrong size,28
+R-670,Gizmo,2026-11-02,Wrong size,350
+R-810,Widget,2026-09-25,Wrong size,193
+R-552,Widget,2026-11-13,Damaged,190
+R-950,Widget,2026-10-19,Changed mind,385
+R-772,Gizmo,2026-11-14,Wrong size,228
+R-862,Gizmo,2026-10-22,Changed mind,68
+R-726,Gizmo,2026-10-01,Damaged,76
+R-882,Gizmo,2026-09-28,Changed mind,292
+R-682,Widget,2026-10-30,Damaged,322
+R-271,Widget,2026-09-10,Wrong size,81
+R-214,Gizmo,2026-10-22,Changed mind,163
+R-933,Gizmo,2026-11-11,Wrong size,193
+R-133,Gadget,2026-10-26,Changed mind,226
+R-137,Widget,2026-09-04,Damaged,186
+R-670,Gadget,2026-11-10,Changed mind,44
+R-924,Gadget,2026-09-16,Changed mind,326
+R-400,Gizmo,2026-11-02,Damaged,144
+R-213,Gizmo,2026-11-15,Damaged,296
+R-993,Gadget,2026-10-30,Changed mind,105
+R-874,Gadget,2026-09-22,Damaged,276
+R-874,Gadget,2026-09-16,Changed mind,172
+R-416,Gizmo,2026-11-22,Wrong size,249
+R-232,Gadget,2026-11-27,Wrong size,365
+R-747,Gizmo,2026-09-03,Wrong size,383
+R-737,Gizmo,2026-09-16,Changed mind,151
+R-389,Gadget,2026-11-16,Changed mind,210
+R-812,Gizmo,2026-11-12,Wrong size,134
+R-577,Gizmo,2026-11-30,Wrong size,197
+R-727,Gadget,2026-11-26,Changed mind,265
+R-299,Gizmo,2026-10-24,Damaged,262
+R-253,Widget,2026-11-17,Wrong size,289
+R-909,Widget,2026-09-20,Damaged,223
+R-992,Gadget,2026-09-28,Damaged,396
+R-866,Widget,2026-10-24,Wrong size,96
+R-764,Widget,2026-10-08,Wrong size,321
+R-742,Gadget,2026-09-02,Wrong size,107
+R-751,Gizmo,2026-10-27,Damaged,380
+R-324,Gizmo,2026-10-30,Damaged,260
+R-873,Gadget,2026-11-07,Wrong size,145
+R-327,Gadget,2026-10-02,Wrong size,195
+R-841,Gadget,2026-10-11,Damaged,256
+R-889,Gadget,2026-09-22,Wrong size,274
+R-658,Gizmo,2026-09-19,Wrong size,86
+R-571,Widget,2026-09-07,Damaged,393
+R-284,Widget,2026-09-20,Wrong size,97
+R-607,Gizmo,2026-09-02,Changed mind,264
+R-464,Widget,2026-10-29,Changed mind,84
+R-800,Gizmo,2026-11-03,Damaged,86
+R-249,Gadget,2026-11-07,Wrong size,177
+R-763,Widget,2026-11-01,Changed mind,182
+R-253,Gizmo,2026-10-02,Damaged,134
+R-393,Gadget,2026-11-18,Damaged,60
+R-970,Gadget,2026-11-21,Damaged,375
+R-530,Gadget,2026-11-03,Damaged,155
+R-997,Gadget,2026-10-08,Changed mind,312
+R-875,Gadget,2026-11-02,Wrong size,371
+R-751,Gadget,2026-09-28,Wrong size,142
+R-117,Widget,2026-09-14,Wrong size,370
+R-562,Gadget,2026-11-11,Wrong size,385
+R-905,Widget,2026-11-28,Changed mind,132
+R-802,Gadget,2026-09-21,Damaged,315
+R-614,Widget,2026-10-05,Damaged,158
+R-359,Gadget,2026-09-22,Wrong size,237
+R-687,Gadget,2026-09-18,Damaged,289
+R-328,Gadget,2026-09-30,Damaged,235
+R-143,Gizmo,2026-11-08,Damaged,77
+R-788,Gadget,2026-09-24,Wrong size,76
+R-792,Gizmo,2026-10-06,Wrong size,393
+R-366,Gadget,2026-10-01,Changed mind,378
+R-432,Gizmo,2026-11-17,Wrong size,297
+R-895,Widget,2026-11-22,Changed mind,106
+R-835,Widget,2026-10-11,Changed mind,228
+R-114,Widget,2026-09-09,Damaged,286
+R-969,Gizmo,2026-11-26,Wrong size,30
+R-750,Gadget,2026-09-21,Wrong size,365
+R-497,Widget,2026-10-19,Changed mind,105
+R-721,Gizmo,2026-09-14,Damaged,351
+R-161,Gizmo,2026-10-30,Wrong size,268
+R-312,Widget,2026-10-19,Damaged,318
+R-342,Gizmo,2026-09-20,Wrong size,16
+R-216,Gadget,2026-11-10,Wrong size,201
+R-216,Gadget,2026-10-16,Wrong size,51
+R-542,Gizmo,2026-10-09,Changed mind,198
+R-236,Gadget,2026-09-12,Damaged,173
+R-209,Widget,2026-11-04,Changed mind,310
+R-245,Gizmo,2026-09-27,Damaged,131

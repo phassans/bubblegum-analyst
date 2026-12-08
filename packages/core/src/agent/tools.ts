@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { ALL_DATA, catalog, profileTables } from "../catalog";
+import { ALL_DATA, catalog, profileTables, searchTables, tablesReferencedBy, type DataScope } from "../catalog";
 import { isEmailConfigured } from "../config";
 import type { Destination } from "../db";
 import { isValidEmail, teamsDestinations, upsertDestination } from "../delivery";
@@ -55,18 +55,60 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
     catalog.withDatabase((database) => database.query(sql, { maxRows }), { scope, forSql: sql });
 
   return {
-    describe_data: tool({
+    find_tables: tool({
       description:
-        "List the tables available to SQL with their columns, types, descriptions and the distinct values of low-cardinality columns. Also lists uploaded files and cleaning notes.",
-      inputSchema: z.object({}),
-      execute: () =>
+        "Search the tables in scope for the ones a question is about, by table and file names, columns, descriptions and property names. Use when describe_data says there are too many tables to describe at once. Returns the best matches with their columns; then call describe_data with those table names.",
+      inputSchema: z.object({
+        query: z.string().describe("The question's key terms plus likely synonyms, e.g. 'revenue sales amount region rep'"),
+      }),
+      execute: ({ query }) =>
+        safely(async () => {
+          const [tables, uploads] = await Promise.all([catalog.listTables(context.scope), uploadsInScope(context.scope)]);
+          const found = searchTables(query, tables, uploads, 6);
+          return found.length > 0
+            ? { tableCount: tables.length, matches: found }
+            : {
+                tableCount: tables.length,
+                matches: [],
+                hint: "Nothing matched. Try other words (synonyms, the file name, a column you expect), or ask the user which file holds it.",
+              };
+        }),
+    }),
+
+    describe_data: tool({
+      description: `List the tables available to SQL with their columns, types, descriptions and the distinct values of low-cardinality columns, plus uploaded files and cleaning notes. Pass \`tables\` to describe only those; with more than ${DESCRIBE_ALL_LIMIT} tables in scope it lists names only and you should use find_tables first.`,
+      inputSchema: z.object({
+        tables: z.array(z.string()).max(8).optional().describe("Describe only these tables (names from find_tables)"),
+      }),
+      execute: ({ tables: only }) =>
         safely(async () => {
           const scope = context.scope;
-          const [tables, allUploads] = await Promise.all([catalog.listTables(scope), catalog.listUploads()]);
-          const uploads = scope?.uploadIds ? allUploads.filter((u) => scope.uploadIds!.includes(u.id)) : allUploads;
-          if (tables.length === 0) return { tables: [], uploads: [], hint: "No data in scope. Ask the user to upload or select a spreadsheet." };
-          const [profiles, ruleSet] = await Promise.all([catalog.withDatabase((database) => profileTables(database, tables), { scope }), effectiveRuleSet()]);
-          const covered = watchedTables(ruleSet.rules, ruleSet.metrics, tables.map((t) => t.name));
+          const [all, allUploads] = await Promise.all([catalog.listTables(scope), uploadsInScope(scope)]);
+          if (all.length === 0) return { tables: [], uploads: [], hint: "No data in scope. Ask the user to upload or select a spreadsheet." };
+          const unknown = (only ?? []).filter((name) => !all.some((t) => t.name === name));
+          const tables = only?.length ? all.filter((t) => only.includes(t.name)) : all;
+          if (!only?.length && all.length > DESCRIBE_ALL_LIMIT) {
+            // Describing every table would flood the context: list them and let the analyst search.
+            return {
+              tableCount: all.length,
+              tables: all.slice(0, 60).map((t) => ({ name: t.name, rows: t.rowCount })),
+              hint: `${all.length} tables: too many to describe at once. Call find_tables with the question's key terms and synonyms, then describe_data with the tables you need.`,
+            };
+          }
+          const uploads = allUploads.filter((u) => u.tables.some((name) => tables.some((t) => t.name === name)));
+          const [profiles, ruleSet] = await Promise.all([
+            catalog.withDatabase((database) => profileTables(database, tables), {
+              scope,
+              // Load only the tables being described, not every file in scope.
+              forSql: tables.map((t) => t.name).join(" "),
+            }),
+            effectiveRuleSet(),
+          ]);
+          const covered = watchedTables(
+            ruleSet.rules,
+            ruleSet.metrics,
+            tables.map((t) => t.name),
+          );
           return {
             patrol: {
               watchedTables: tables.filter((t) => covered.has(t.name)).map((t) => t.name),
@@ -75,7 +117,8 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
             scope: scope?.uploadIds ? `Only ${uploads.length} selected file(s)` : "All uploaded data",
             tables: profiles,
             uploads: uploads.map((u) => ({ file: u.fileName, summary: u.summary, notes: u.notes })),
-            ...(scope?.uploadIds ? { tablesOutsideFocus: await tablesOutside(tables) } : {}),
+            ...(unknown.length > 0 ? { notFound: unknown } : {}),
+            ...(scope?.uploadIds && !only?.length ? { tablesOutsideFocus: await tablesOutside(all) } : {}),
           };
         }),
     }),
@@ -85,12 +128,14 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
       inputSchema: z.object({
         purpose: z.string().describe("One line: what this query computes"),
         sql: SqlSchema,
-        allData: z
-          .boolean()
-          .optional()
-          .describe("Ignore the chat's file focus. Only to preview a schedule's query, since schedules run on all data."),
+        allData: z.boolean().optional().describe("Ignore the chat's file focus. Only to preview a schedule's query, since schedules run on all data."),
       }),
-      execute: ({ sql, allData }) => safely(() => runQuery(sql, 50, allData ? ALL_DATA : context.scope)),
+      execute: ({ sql, allData }) =>
+        safely(async () => {
+          const scope = allData ? ALL_DATA : context.scope;
+          const result = await runQuery(sql, 50, scope);
+          return { ...result, sources: await sourcesOf(sql, scope) };
+        }),
     }),
 
     make_chart: tool({
@@ -105,7 +150,7 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
           const result = await runQuery(sql, 200);
           const [x, ...series] = result.columns;
           if (!x || series.length === 0) throw new Error("Select an x column and at least one numeric column.");
-          return { title, kind, x, series, rows: result.rows };
+          return { title, kind, x, series, rows: result.rows, sources: await sourcesOf(sql, context.scope) };
         }),
     }),
 
@@ -221,18 +266,28 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
     }),
 
     get_finding: tool({
-      description: "Everything behind one patrol finding: the rules that fired, the hypothesis, the investigator's evidence and SQL, the critic's verdict and earlier runs.",
+      description:
+        "Everything behind one patrol finding: the rules that fired, the hypothesis, the investigator's evidence and SQL, the critic's verdict and earlier runs.",
       inputSchema: z.object({ id: z.string().uuid() }),
       execute: ({ id }) =>
         safely(async () => {
           const detail = await findingDetail(id);
           if (!detail) throw new Error(`No finding with id ${id}`);
-          return { brief: findingBrief(detail), history: detail.history.map((h) => ({ found: h.createdAt.toISOString().slice(0, 10), impactUsdPerYear: Math.round(h.impactUsdPerYear), verdict: h.verdict, reason: h.verdictReason })) };
+          return {
+            brief: findingBrief(detail),
+            history: detail.history.map((h) => ({
+              found: h.createdAt.toISOString().slice(0, 10),
+              impactUsdPerYear: Math.round(h.impactUsdPerYear),
+              verdict: h.verdict,
+              reason: h.verdictReason,
+            })),
+          };
         }),
     }),
 
     finding_feedback: tool({
-      description: "Record the user's feedback on a patrol finding: useful, not_useful (patrol stops sending it), snoozed (30 days), or clear. Only when the user asks.",
+      description:
+        "Record the user's feedback on a patrol finding: useful, not_useful (patrol stops sending it), snoozed (30 days), or clear. Only when the user asks.",
       inputSchema: z.object({ id: z.string().uuid(), feedback: z.enum(["useful", "not_useful", "snoozed", "clear"]) }),
       execute: ({ id, feedback }) =>
         safely(async () => {
@@ -280,7 +335,11 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
       execute: (input) =>
         safely(async () => {
           const { name, preview } = await saveWatch(input, context.destination.label);
-          return { saved: name, flagsNow: preview.wouldFlagNow, next: "Offer to run patrol now (run_patrol) to see it work, or it runs on the next upload / daily patrol." };
+          return {
+            saved: name,
+            flagsNow: preview.wouldFlagNow,
+            next: "Offer to run patrol now (run_patrol) to see it work, or it runs on the next upload / daily patrol.",
+          };
         }),
     }),
 
@@ -299,19 +358,34 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
     cancel_schedule: tool({
       description: "Cancel a schedule created in this conversation, by id.",
       inputSchema: z.object({ id: z.string().uuid() }),
-      execute: ({ id }) =>
-        safely(async () => ({ cancelled: (await scheduleService.cancel(id, { owner: context.destination.id })).title })),
+      execute: ({ id }) => safely(async () => ({ cancelled: (await scheduleService.cancel(id, { owner: context.destination.id })).title })),
     }),
   };
+}
+
+/** More tables than this and describe_data lists names only: the analyst searches with find_tables instead. */
+const DESCRIBE_ALL_LIMIT = 8;
+
+async function uploadsInScope(scope: DataScope | undefined) {
+  const uploads = await catalog.listUploads();
+  return scope?.uploadIds ? uploads.filter((u) => scope.uploadIds!.includes(u.id)) : uploads;
+}
+
+/** The tables a query read and the files they came from: shown under the answer as its sources. */
+async function sourcesOf(sql: string, scope: DataScope | undefined): Promise<{ table: string; files: string[] }[]> {
+  const [tables, uploads] = await Promise.all([catalog.listTables(scope), uploadsInScope(scope)]);
+  return tablesReferencedBy(
+    sql,
+    tables.map((t) => t.name),
+  ).map((table) => ({ table, files: [...new Set(uploads.filter((u) => u.tables.includes(table)).map((u) => u.fileName))].slice(0, 6) }));
 }
 
 /** Tables the focus hides, by name and columns: enough to write a schedule's query, which runs on all data. */
 async function tablesOutside(inFocus: { name: string }[]) {
   const focused = new Set(inFocus.map((t) => t.name));
-  const all = await catalog.listTables(ALL_DATA);
-  return all
-    .filter((t) => !focused.has(t.name))
-    .map((t) => ({ name: t.name, columns: t.columns.map((c) => `${c.name} ${c.type}`), usableFor: "schedules only (run_sql with allData: true)" }));
+  const outside = (await catalog.listTables(ALL_DATA)).filter((t) => !focused.has(t.name));
+  if (outside.length > DESCRIBE_ALL_LIMIT) return { names: outside.slice(0, 60).map((t) => t.name), usableFor: "schedules only (run_sql with allData: true)" };
+  return outside.map((t) => ({ name: t.name, columns: t.columns.map((c) => `${c.name} ${c.type}`), usableFor: "schedules only (run_sql with allData: true)" }));
 }
 
 export type AnalystTools = ReturnType<typeof buildTools>;
