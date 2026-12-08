@@ -4,6 +4,13 @@ An AI analyst for multifamily asset managers. Upload rent rolls, T12s or any spr
 
 > Built for the BubbleGum engineering exam: a chatbot on Vercel that (1) answers questions about a spreadsheet and (2) sends a message on a schedule, usable on the web and in Teams.
 
+**Live:** https://bubblegum-analyst.vercel.app · press **Tour** in the header for a guided walk-through. Design: [docs/DESIGN.md](docs/DESIGN.md) (written before building) · Patrol: [docs/PATROL.md](docs/PATROL.md).
+
+It has two halves:
+
+- **Analyst**, *answers the questions you ask*: chat about your data, set reminders, reports and alerts.
+- **Patrol**, *asks the questions you didn't*: after every upload and each morning, AI agents look for costly problems, check their own work, and tell you only what is new and worth money. **What is Patrol?** on the Patrol page shows it on your own data: what it looked at, what it threw away, and one finding traced from the rule that fired to what reached you.
+
 ## What it does
 
 | | |
@@ -19,6 +26,8 @@ An AI analyst for multifamily asset managers. Upload rent rolls, T12s or any spr
 | **Persistent chats** | Server-owned history, reopen by URL, file focus restored. |
 | **Patrol: agents that look for problems and push them** | Rules scan the data, a planner agent turns symptoms into hypotheses, investigator agents test them in parallel with SQL, a critic agent re-checks every number, and only new, material findings are pushed with a dollar figure. Useful / Not useful / Snooze feed the next cycle. |
 | **Watches: patrol any spreadsheet, set up by chatting** | "Keep an eye on my inventory: tell me when an item drops below its reorder level." The analyst writes the rule over your table, shows what it would flag today, and saves it once you confirm. Patrol then checks it on every upload and daily, investigates each hit, has the critic verify it, and pushes it as a finding. See [docs/PATROL.md](docs/PATROL.md#watches-rules-from-chat-over-any-spreadsheet). |
+| **Guided tour** | One tour across both pages (4 Analyst steps, 6 Patrol steps) that outlines each part of the screen and can try it for you: ask a question, open the file picker, start a patrol run. It opens by itself on the first visit. |
+| **Teams tapbacks** | The bot reacts to your message before it answers, in its tone: ❤️ for thanks, 👍 for a yes, 📌 for a reminder or alert to set up, 👀 for a file. Chosen from the words, with no AI call. |
 | **Long tasks from chat** | "Prepare a health report on Maple Court" is handed off (after you confirm the plan) to the same engine: parallel analysts, a writer, delivery to the inbox or Teams. Ask "how's my report going?" any time. |
 
 ## Architecture
@@ -54,7 +63,7 @@ flowchart LR
   Deliver --> Teams
   Deliver --> Email["Email (Resend)"]
   Deliver --> PG
-  Agent -. "AI Gateway" .-> LLM["Claude Sonnet (chat)<br/>Claude Haiku (report summaries)"]
+  Agent -. "AI Gateway" .-> LLM["Claude Sonnet 5.5 (CHAT_MODEL)<br/>Claude Haiku 5.5 (FAST_MODEL)"]
 ```
 
 ### Where data lives
@@ -95,7 +104,7 @@ flowchart LR
 4. **Attached in chat.** The message carries one line per file (`[Uploaded file "X" (table): 240 rows × 7 columns…]`), which the web renders as a file card and the analyst reads. The chat keeps its scope (all data, or the ticked files plus the new one), the file is marked in the data panel, and the analyst answers from it by default while other tables stay reachable ("compare this with Q4 sales").
 5. **Answering.** The model never sees rows, only a schema:
    - **8 tables or fewer:** `describe_data` returns every table with its columns and the distinct values of short text columns, so filters are spelled exactly (`'Billing'`, `'Maple Court'`).
-   - **More than 8:** `describe_data` lists names only. The analyst calls `find_tables` with the question's key terms and synonyms ("NPS net promoter score survey"), which ranks tables by table and file names, columns, descriptions and property names (stemmed, rare words weigh more), then `describe_data` for the 1–4 it needs. With 24 tables this cut the schema sent to the model from about 3,800 tokens to about 350.
+   - **More than 8:** `describe_data` lists names only. The analyst calls `find_tables` with the question's key terms and synonyms ("NPS net promoter score survey"), which ranks tables by table and file names, columns, descriptions and property names (stemmed, rare words weigh more), then `describe_data` for the few it needs (up to 8). With 24 tables this cut the schema sent to the model from about 3,800 tokens to about 350.
    - `run_sql` runs one read-only `SELECT` over the **full** data in a fresh, sealed DuckDB that loads only the tables the query names. The model gets the result (at most 50 rows), not the data.
    - Each query reports the tables it read and their files; the web shows them under the answer as **Answered from** chips, and Teams adds the same line.
 
@@ -115,23 +124,23 @@ flowchart LR
 
 ## Goal engine: patrol and tasks
 
-Full write-up: **[docs/PATROL.md](docs/PATROL.md)**.
+Full write-up: **[docs/PATROL.md](docs/PATROL.md)**. The original design, written before building, with what changed and why: **[docs/DESIGN.md](docs/DESIGN.md)**.
 
-Patrol runs by itself daily (7:00 am by default, `PATROL_DAILY_CRON`) and 2 minutes after new data is uploaded; `PATROL_AUTO=off` turns both off.
+Patrol runs by itself daily (7:00 am in `DEFAULT_TIMEZONE` by default, `PATROL_DAILY_CRON`) and once uploads have been quiet for 2 minutes; `PATROL_AUTO=off` turns both off.
 
 Chat is for quick answers. Anything long-running is a **goal** on one durable engine, `goalWorkflow` (apps/worker), with one Temporal activity per stage:
 
 | Stage | Kind | Patrol (standing goal) | Task (one-time goal from chat) |
 |---|---|---|---|
 | Scanner | Code | YAML rules in `packages/core/rules/` compare each metric with its own past, its trend, or its peers | — |
-| Planner | AI | Connects signals into at most 4 checkable hypotheses, skipping what users already heard or dismissed | Splits the goal into parallel sub-questions |
+| Planner | AI | Connects signals into at most 4 checkable hypotheses, skipping what users already heard or dismissed; up to 3 watch hits it left out are added in code | Splits the goal into parallel sub-questions |
 | Investigators | AI, in parallel | Each proves or disproves one hypothesis with SQL and sizes it in dollars | Each answers one sub-question |
 | Critic / Writer | AI | Critic recalculates by a different path, looks for innocent explanations, corrects overclaimed dollars; materiality, novelty and feedback are checked in code first | Writer combines the answers using only their numbers |
-| Publisher | Code | Ranks by impact × confidence, sends at most 3, once, records fingerprints | Delivers the report |
+| Publisher | Code | Ranks by impact × confidence and sends at most 3 (watch hits get their own slots), once; the rest go out with the next run | Delivers the report |
 
 The **Patrol** page (`/patrol`) has three tabs: **Findings** (open findings across runs, with Useful / Not useful / Snooze), **Runs** (every patrol cycle and task, role by role), and **Rules**. Rules are reviewed YAML defaults in `packages/core/rules/`; the Rules tab can turn them on or off, change thresholds and severity, and add rules over the existing metrics. Those changes are stored in Postgres on top of the defaults (`rule_settings`) and used from the next run; new metrics (SQL) still go through code review. Each rule shows how many distinct problems it flagged in the last 30 days and how many the critic confirmed.
 
-Guardrails: a model-spend cap per goal from AI Gateway's reported cost (patrol $1.50, task $1.00), step caps per agent, idempotent delivery, and a progress log in Postgres that the **Patrol** page shows live. A typical patrol cycle takes about a minute and costs $0.20–0.50.
+Guardrails: a model-spend cap per goal from AI Gateway's reported cost (patrol $1.50, task $1.00), step caps per agent, idempotent delivery, and a progress log in Postgres that the **Patrol** page shows live. If one investigator fails (say the model provider errors), its hypothesis is recorded as unfinished and the run goes on; if all fail, the run is marked failed with the reason rather than reporting "nothing found". A typical patrol cycle takes about a minute and costs $0.10–0.50.
 
 ## Production next steps
 
@@ -150,7 +159,7 @@ Data access already goes through `catalog`, `chatStore` and `delivery/destinatio
 
 ### 2. Patrol and tasks: next steps
 
-Built: one `goalWorkflow` on Temporal runs both (see "Goal engine" below). Next: start patrol automatically when new data is uploaded (a `newData` signal) and on a daily schedule; quiet hours and a per-user daily cap in the publisher; Teams cards with Show me / Not useful / Snooze buttons; a critic pass over task reports; rule-hit statistics that suggest threshold changes.
+Built (see [Goal engine](#goal-engine-patrol-and-tasks) above): one `goalWorkflow` on Temporal runs both, patrol starts by itself daily and after uploads, Teams cards have Show me / Useful / Not useful / Snooze buttons, and each rule shows how often the critic confirmed it. Next: quiet hours and a per-user daily cap in the publisher; a critic pass over task reports; applying threshold suggestions from those rule statistics; re-planning mid-run after a large finding.
 
 ### 3. Other
 
@@ -170,9 +179,27 @@ The context grows with the number of tables, not rows. Next steps there: store a
 `sample-data/` contains a generator for **synthetic, deliberately messy** files (three properties, two rent-roll dates, three T12s; all fictional) with planted findings and an answer key.
 
 - `sample-data/test-pack/`: files for testing by hand, on the web and in Teams, with the expected answer to each question: messy and legacy formats, `.ods`, two broken files, a rent roll in an unknown layout, files for watches, and 15 extra business spreadsheets to test table search at scale. See its [README](sample-data/test-pack/README.md).
-- `pnpm --filter @bubblegum/core test`: 190 tests: ingestion against the answer key (unit counts, vacancy, delinquency with the subtotal trap, June expirations, T12 amounts, reconciliation, rejection of non-spreadsheets), messy files (banners, renamed headers, blank columns, two-digit years, `.ods`), schedule labels, Teams memory, attachment lines, table search, watches, and patrol's deterministic parts (rules, materiality and novelty checks, ranking).
-- `pnpm --filter @bubblegum/core eval`: asks the agent the 12 answer-key questions. Current result: 11/12 exact; the 12th is a follow-up question that is ambiguous when asked alone.
+- `pnpm --filter @bubblegum/core test`: 193 tests: ingestion against the answer key (unit counts, vacancy, delinquency with the subtotal trap, June expirations, T12 amounts, reconciliation, rejection of non-spreadsheets), messy files (banners, renamed headers, blank columns, two-digit years, `.ods`), schedule labels, Teams memory, attachment lines, table search, watches (including how they take turns), Teams tapbacks, and patrol's deterministic parts (rules, materiality and novelty checks, ranking).
+- The web app and the worker have no automated tests; they were tested end to end by hand: headless-browser scripts for the tour and Patrol pages, live chat runs, and live patrol runs including a simulated model outage.
+- `pnpm --filter @bubblegum/core eval`: asks the agent the 12 answer-key questions. Last result: 11/12 exact; the 12th is a follow-up question that is ambiguous when asked alone.
 - `pnpm --filter @bubblegum/core smoke`: end to end without the model: query the catalog, prove the sandbox blocks file access, multi-statement SQL and settings changes, and deliver a one-off scheduled message through Temporal.
+
+## Known limitations and what I'd do differently
+
+**Limitations today**
+
+- **One shared workspace, no sign-in.** Files, web chats, schedules and the inbox are shared by everyone who has the site password. Multi-tenancy is the first production step (see [Production next steps](#production-next-steps)).
+- **The web app and worker have no automated tests.** The domain logic in `packages/core` is covered by 193 tests; the UI, the Teams bot and the Temporal workflows were tested by hand.
+- **Two minor patrol issues are known and not fixed:**
+  - Editing a watch's threshold in the Rules tab skips the noise check that runs when the watch is created in chat, so an over-broad edit can flag too much.
+  - If a run is cancelled just after it sent "Resolved since last time", the next run can announce those resolutions again.
+- **Uploads replace a file of the same name** rather than keeping versions, so watches over generic data compare periods inside the data, not across uploads.
+
+**What I'd do differently**
+
+- **Small pull requests with CI.** This was built quickly, committing straight to a branch. On a team I'd work in small PRs, each with the core tests, typecheck and lint running in CI and a preview deployment to try it on.
+- **Browser and workflow tests early.** Playwright tests for the main flows (upload, ask, attach, set a schedule, run patrol) and Temporal's test environment for `goalWorkflow` (a failed stage, a retry, a cancel), so the hand testing becomes repeatable.
+- **Sign-in from day one.** Adding `org_id` later touches every table; starting with Microsoft Entra sign-in and an org on every row is cheaper than retrofitting it.
 
 ## Project layout
 
@@ -192,7 +219,7 @@ packages/
     rules/      patrol rule engine, YAML defaults loader, rule settings and stats
     delivery/   outbox, destinations, email, share, web inbox
     chats/      web chat persistence
-    teams/      Chat SDK bot, conversation memory
+    teams/      Chat SDK bot, conversation memory, tapbacks
     db/         Drizzle schema and client
 sample-data/  synthetic test data generator and answer key
 ```
@@ -225,7 +252,8 @@ Schema changes are applied with `pnpm db:push` (Drizzle) against the production 
 
 The web deploy passes `--local-config apps/web/vercel.json` explicitly: the root `vercel.json` belongs to the worker project, and the CLI otherwise applies it to whichever project is deploying.
 
-- **Vercel:** project root `apps/web`. Add Neon Postgres and a private Blob store from the Marketplace; set the variables from `.env.example`.
+- **Web project** (`bubblegum-analyst`): root directory `apps/web`. Add Neon Postgres and a private Blob store from the Marketplace; set the variables from `.env.example`.
 - **Temporal Cloud:** a namespace and API key (`TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_API_KEY`).
 - **Worker:** a second Vercel project (`bubblegum-worker`, root `.`) runs `apps/worker` as a **Vercel Daemon** (public beta) from `Dockerfile.worker`, declared in the root `vercel.json`. A separate project because daemons cannot yet live in a project whose root is a subfolder (`apps/web`).
+- **AI key:** both projects need `AI_GATEWAY_API_KEY` (the web app runs the chat, the worker runs patrol and schedules). A changed variable only takes effect after both are redeployed.
 - **Teams:** `teams app create --endpoint https://<app>/api/webhooks/teams`, then set `TEAMS_APP_ID`, `TEAMS_APP_PASSWORD`, `TEAMS_APP_TENANT_ID` and install the app for personal chat.
