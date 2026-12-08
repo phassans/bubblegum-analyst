@@ -165,7 +165,7 @@ export function PatrolPage() {
           </Tabs>
         </div>
       </main>
-      <WhatIsPatrolDialog open={explainer} onOpenChange={setExplainer} onTour={() => startTour("Patrol")} />
+      <WhatIsPatrolDialog open={explainer} onOpenChange={setExplainer} onTour={() => startTour("Patrol")} goals={goals.data} findings={findings.data} />
     </div>
   );
 }
