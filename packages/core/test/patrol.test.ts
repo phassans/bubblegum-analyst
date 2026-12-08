@@ -165,16 +165,16 @@ describe("patrolCard (Teams)", () => {
     const card = patrolCard([finding("a"), finding("b")], 0);
     expect(card.actions).toBeUndefined();
     expect(blocks(card).map(buttons)).toEqual([
-      ["Show me", "Useful", "Not useful", "Snooze 30 days"],
-      ["Show me", "Useful", "Not useful", "Snooze 30 days"],
+      ["Show me", "Ask", "Useful", "Not useful", "Snooze"],
+      ["Show me", "Ask", "Useful", "Not useful", "Snooze"],
     ]);
   });
 
   it("after feedback shows the state and offers Undo", () => {
     const [block] = blocks(patrolCard([finding("a", "not_useful")], 0));
-    expect(buttons(block!)).toEqual(["Show me", "Undo"]);
+    expect(buttons(block!)).toEqual(["Show me", "Ask", "Undo"]);
     expect(JSON.stringify(block)).toContain("won't send this again");
-    expect(parseFeedbackValue(block!.items!.find((i) => i.type === "ActionSet")!.actions![1]!.data!.value.replace("a|", "b429ce9f-0d52-4e63-92d1-f53847c58b2b|"))).toEqual({
+    expect(parseFeedbackValue(block!.items!.find((i) => i.type === "ActionSet")!.actions![2]!.data!.value.replace("a|", "b429ce9f-0d52-4e63-92d1-f53847c58b2b|"))).toEqual({
       findingId: "b429ce9f-0d52-4e63-92d1-f53847c58b2b",
       feedback: null,
     });

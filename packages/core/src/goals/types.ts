@@ -36,6 +36,14 @@ export interface WorkItem {
 export const signalKey = (s: Pick<Signal, "rule" | "property" | "subject">) =>
   [s.rule, s.property, s.subject].map((part) => part.trim().toLowerCase()).join("|");
 
+/**
+ * "Have we told them this already?" A patrol finding is keyed by the scanner signal it explains,
+ * which code computes identically every run. Free text the model writes (the subject) varies between
+ * runs, so it is only the fallback for findings no signal anchors.
+ */
+export const fingerprintOf = (i: Pick<Investigation, "kind" | "property" | "subject" | "signal">) =>
+  i.signal ? `signal|${i.signal}` : [i.kind, i.property, i.subject].map((part) => part.trim().toLowerCase().replace(/\s+/g, " ")).join("|");
+
 export const FINDING_KINDS = [
   "slow_turns",
   "vacancy",

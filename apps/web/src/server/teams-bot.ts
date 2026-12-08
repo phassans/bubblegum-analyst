@@ -3,7 +3,7 @@ import { createAnalystAgent } from "@bubblegum/core/agent";
 import { uploadSpreadsheet } from "@bubblegum/core/catalog";
 import { env } from "@bubblegum/core/config";
 import { upsertDestination } from "@bubblegum/core/delivery";
-import { FINDING_FEEDBACK_ACTION, goalService, parseFeedbackValue, patrolCardForGoal } from "@bubblegum/core/goals";
+import { FINDING_ASK_ACTION, FINDING_FEEDBACK_ACTION, findingBrief, findingDetail, findingUrl, goalService, parseFeedbackValue, patrolCardForGoal } from "@bubblegum/core/goals";
 import { appendTurn, historyOf, teamsBot, type ConversationState, type TeamsBot } from "@bubblegum/core/teams";
 import type { ModelMessage } from "ai";
 import type { Message, Thread } from "chat";
@@ -17,26 +17,33 @@ const SPREADSHEET = /\.(xlsx|xls|csv|tsv)$/i;
  */
 function registerHandlers(bot: TeamsBot): TeamsBot {
   bot.onDirectMessage(async (thread, message) => {
-    const destination = await upsertDestination("teams", thread.channelId, message.author.fullName || "Teams user");
     await thread.startTyping();
-
     const uploadNote = await ingestAttachments(message);
     const text = [message.text, uploadNote].filter(Boolean).join("\n\n");
     if (!text) return;
+    await answer(thread, message.author.fullName, text);
+  });
 
-    const state = (await thread.state) as ConversationState | null;
-    const agent = createAnalystAgent({
-      destination,
-      channel: "teams",
-      timezone: env().DEFAULT_TIMEZONE,
-      now: new Date(),
-    });
-    const result = await agent.stream({
-      messages: [...historyOf(state), { role: "user", content: text }],
-      abortSignal: thread.signal,
-    });
-    await thread.post(result.fullStream);
-    await saveTurn(thread, state, text, await result.responseMessages);
+  // "Ask" on a patrol card finding: the analyst opens a conversation about it in this chat, with the
+  // finding's evidence in context; the user then just keeps typing (the id stays in the history).
+  bot.onAction(FINDING_ASK_ACTION, async (event) => {
+    // Action events type their thread loosely; it is the same DM thread the card was posted in.
+    const thread = event.thread as Thread | null;
+    const id = event.value ?? "";
+    if (!thread || !/^[0-9a-f-]{36}$/i.test(id)) return;
+    try {
+      await thread.startTyping();
+      const detail = await findingDetail(id);
+      if (!detail) {
+        await thread.post("I couldn't find that finding any more.");
+        return;
+      }
+      const prompt = `Tell me about the patrol finding "${detail.title}" (finding id ${id}): what is behind it, and what should I do next? Keep it short and offer a few follow-up questions.`;
+      await answer(thread, event.user.fullName, prompt, { id, brief: findingBrief(detail) });
+    } catch (error) {
+      console.error("Patrol card Ask failed", { findingId: id, error });
+      await thread.post(`Sorry, I couldn't open that finding. It is on the Patrol page: ${findingUrl(id)}`).catch(() => {});
+    }
   });
 
   // Patrol card buttons: record feedback exactly as the Patrol page does, then re-render the card in place.
@@ -61,11 +68,30 @@ function registerHandlers(bot: TeamsBot): TeamsBot {
     } catch (error) {
       console.error("Patrol card feedback failed", { findingId: parsed.findingId, error });
       await event.thread
-        ?.post(`Sorry, I couldn't record that. You can mark it on the Patrol page: ${env().APP_URL.replace(/\/+$/, "")}/patrol?tab=findings&finding=${parsed.findingId}`)
+        ?.post(`Sorry, I couldn't record that. You can mark it on its page: ${findingUrl(parsed.findingId)}`)
         .catch(() => {});
     }
   });
   return bot;
+}
+
+/** One analyst turn in a Teams chat: the same agent as the web, with this conversation's memory. */
+async function answer(thread: Thread, author: string | undefined, text: string, finding?: { id: string; brief: string }) {
+  const destination = await upsertDestination("teams", thread.channelId, author || "Teams user");
+  const state = (await thread.state) as ConversationState | null;
+  const agent = createAnalystAgent({
+    destination,
+    channel: "teams",
+    timezone: env().DEFAULT_TIMEZONE,
+    now: new Date(),
+    finding,
+  });
+  const result = await agent.stream({
+    messages: [...historyOf(state), { role: "user", content: text }],
+    abortSignal: thread.signal,
+  });
+  await thread.post(result.fullStream);
+  await saveTurn(thread, state, text, await result.responseMessages);
 }
 
 async function ingestAttachments(message: Message): Promise<string | undefined> {

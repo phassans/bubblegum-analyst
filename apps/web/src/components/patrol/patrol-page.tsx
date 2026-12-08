@@ -26,7 +26,7 @@ export function PatrolPage() {
   const auto = usePolling<AutoPatrolStatus>("/api/patrol/schedule", 15_000);
   const params = useSearchParams();
   const [tab, setTab] = useState<Tab>((["findings", "runs", "rules"] as const).find((t) => t === params.get("tab")) ?? "findings");
-  const [selectedRun, setSelectedRun] = useState<string | null>(null);
+  const [selectedRun, setSelectedRun] = useState<string | null>(params.get("run"));
   const [starting, setStarting] = useState(false);
 
   const running = goals.data?.find((g) => g.kind === "patrol" && (g.status === "running" || g.status === "queued"));

@@ -6,6 +6,7 @@ import type { TableInfo, UploadInfo, UploadPreview } from "@bubblegum/core/catal
 import type { InboxItem } from "@bubblegum/core/delivery";
 import type { Finding, GoalEvent } from "@bubblegum/core/db";
 import type { GoalView } from "@bubblegum/core/goals";
+import type { FindingDetail, Investigation, Signal } from "@bubblegum/core/goals";
 import type { RuleView } from "@bubblegum/core/rules";
 import type { ScheduleView } from "@bubblegum/core/schedules";
 
@@ -17,6 +18,17 @@ export type ScheduleJson = Json<ScheduleView>;
 export type NotificationJson = Json<InboxItem>;
 export type GoalEventJson = Json<GoalEvent>;
 export type FindingJson = Json<Finding>;
+/** GET /api/patrol/findings/[id]: the finding, everything behind it, and its queries re-run on current data. */
+export interface FindingDetailJson {
+  finding: FindingJson;
+  title: string;
+  run: { id: string; title: string; createdAt: string } | null;
+  signals: Signal[];
+  hypothesis: string | null;
+  investigation: Investigation | null;
+  history: Json<FindingDetail["history"][number]>[];
+  queries: ({ sql: string; result: { columns: string[]; rows: Record<string, unknown>[]; rowCount: number; truncated: boolean } } | { sql: string; error: string })[];
+}
 export interface RulesJson {
   rules: RuleView[];
   metrics: { name: string; description: string }[];

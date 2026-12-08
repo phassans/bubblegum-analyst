@@ -2,6 +2,7 @@ import { consumeStream, createAgentUIStreamResponse, createIdGenerator, validate
 import { z } from "zod";
 import { createAnalystAgent, type AnalystUIMessage } from "@bubblegum/core/agent";
 import { chatStore } from "@bubblegum/core/chats";
+import { findingBrief, findingDetail } from "@bubblegum/core/goals";
 import { jsonError } from "@/server/http";
 import { webAgentContext } from "@/server/web-context";
 
@@ -17,6 +18,8 @@ const ChatRequest = z.object({
   uploadIds: z.array(z.string().uuid()).optional(),
 });
 
+const FINDING_CHAT_PREFIX = "finding-";
+
 const messageId = createIdGenerator({ prefix: "msg", size: 16 });
 
 export async function POST(request: Request) {
@@ -26,7 +29,13 @@ export async function POST(request: Request) {
   const focus = uploadIds ?? null;
 
   const context = await webAgentContext(timezone);
-  const agent = createAnalystAgent({ ...context, scope: focus ? { uploadIds: focus } : undefined });
+  // A chat about a patrol finding (id finding-<uuid>, from the finding page) gets its brief from the server.
+  const finding = id.startsWith(FINDING_CHAT_PREFIX) ? await findingDetail(id.slice(FINDING_CHAT_PREFIX.length)).catch(() => null) : null;
+  const agent = createAnalystAgent({
+    ...context,
+    scope: focus ? { uploadIds: focus } : undefined,
+    finding: finding ? { id: finding.finding.id, brief: findingBrief(finding) } : undefined,
+  });
 
   const history = await chatStore.messages(id);
   // Stored tool calls are checked against the current tool schemas before reaching the model.
@@ -36,6 +45,7 @@ export async function POST(request: Request) {
   });
   // Save the question before answering, so it survives a crash or a closed tab.
   await chatStore.save(id, messages, focus);
+  if (finding && history.length === 0) await chatStore.rename(id, `About: ${finding.title}`);
 
   return createAgentUIStreamResponse({
     agent,

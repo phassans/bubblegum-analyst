@@ -3,7 +3,7 @@ import { boolean, doublePrecision, index, integer, jsonb, pgTable, text, timesta
 import type { UIMessage } from "ai";
 import type { ColumnSpec, ReconciliationCheck, SourceFormat } from "../ingest/types";
 import type { Cadence, ScheduleAction } from "../schedules/types";
-import type { GoalEventDetail, GoalKind, GoalStatus, FindingVerdict, FindingFeedback } from "../goals/types";
+import type { GoalEventDetail, GoalKind, GoalStatus, FindingVerdict, FindingFeedback, Investigation } from "../goals/types";
 
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -126,6 +126,8 @@ export const findings = pgTable(
     fingerprint: text("fingerprint").notNull(),
     /** Every scanner signal the finding explains: a later finding overlapping any of them is not news. */
     signalKeys: jsonb("signal_keys").$type<string[]>().notNull().default([]),
+    /** The investigation behind the finding (evidence, SQL, hypothesis), for the finding page. Null on findings saved before it was kept. */
+    investigation: jsonb("investigation").$type<Investigation>(),
     kind: text("kind").notNull(),
     property: text("property").notNull(),
     headline: text("headline").notNull(),

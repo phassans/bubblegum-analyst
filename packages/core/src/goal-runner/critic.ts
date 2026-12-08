@@ -2,7 +2,7 @@ import { isStepCount, NoOutputGeneratedError, Output, ToolLoopAgent } from "ai";
 import { z } from "zod";
 import { env } from "../config";
 import { db, findings, type Finding, type Goal } from "../db";
-import type { FindingVerdict, Investigation } from "../goals/types";
+import { fingerprintOf, type FindingVerdict, type Investigation } from "../goals/types";
 import { analysisTools, budgetStop, DEFINITIONS, overBudget, recordEvent } from "./shared";
 
 /** Below this annual impact a finding is not worth interrupting someone for. */
@@ -25,13 +25,7 @@ const VerdictSchema = z.object({
     .describe("The annual impact you can stand behind: annualise only what recurs (lost rent continues; a one-time spike counts once)"),
 });
 
-/**
- * "Have we told them this already?" A patrol finding is keyed by the scanner signal it explains,
- * which code computes identically every run. Free text the model writes (the subject) varies between
- * runs, so it is only the fallback for findings no signal anchors.
- */
-export const fingerprintOf = (i: Pick<Investigation, "kind" | "property" | "subject" | "signal">) =>
-  i.signal ? `signal|${i.signal}` : [i.kind, i.property, i.subject].map((part) => part.trim().toLowerCase().replace(/\s+/g, " ")).join("|");
+export { fingerprintOf };
 
 /**
  * The critic: a separate agent told to find problems, because an agent checking its own work tends
@@ -146,6 +140,8 @@ async function save(
     confidence: investigation.confidence,
     verdict,
     verdictReason: reason,
+    // The investigation behind it (evidence, SQL, the hypothesis it tested): the finding page shows it.
+    investigation,
   };
   // One row per goal and problem: a retried stage replaces its earlier attempt instead of duplicating it.
   const [row] = await db()

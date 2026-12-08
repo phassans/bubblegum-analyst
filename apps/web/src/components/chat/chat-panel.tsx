@@ -29,9 +29,11 @@ interface ChatPanelProps {
   initialPrompt?: string;
   /** Called once the initial prompt is sent, so the parent can forget it. */
   onInitialPromptSent?: () => void;
+  /** Docked beside other content (the finding page): a title instead of scope and New chat, and its own starters. */
+  docked?: { title: ReactNode; intro: string; suggestions: string[] };
 }
 
-export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, fileCount, onResetScope, onTurnFinished, initialPrompt, onInitialPromptSent }: ChatPanelProps) {
+export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, fileCount, onResetScope, onTurnFinished, initialPrompt, onInitialPromptSent, docked }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const [transport] = useState(
@@ -77,17 +79,39 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-        {toolbar}
-        <ScopeBar scope={scope} total={fileCount} onReset={onResetScope} />
-        <Button variant="ghost" size="sm" className="ml-auto shrink-0 text-muted-foreground" onClick={onNewChat} disabled={busy || messages.length === 0}>
-          <SquarePen className="size-4" />
-          New chat
-        </Button>
+        {docked ? (
+          docked.title
+        ) : (
+          <>
+            {toolbar}
+            <ScopeBar scope={scope} total={fileCount} onReset={onResetScope} />
+            <Button variant="ghost" size="sm" className="ml-auto shrink-0 text-muted-foreground" onClick={onNewChat} disabled={busy || messages.length === 0}>
+              <SquarePen className="size-4" />
+              New chat
+            </Button>
+          </>
+        )}
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8">
-          {messages.length === 0 ? (
+        <div className={docked ? "flex flex-col gap-6 px-4 py-5" : "mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8"}>
+          {messages.length === 0 && docked ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">{docked.intro}</p>
+              <div className="flex flex-col gap-2">
+                {docked.suggestions.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => submit(s)}
+                    className="rounded-lg border bg-card px-3 py-2 text-left text-sm transition-colors hover:border-primary/40 hover:bg-primary/5"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : messages.length === 0 ? (
             <div className="space-y-8 pt-8">
               <div className="space-y-2">
                 <h1 className="text-2xl font-semibold tracking-tight">Ask your portfolio anything</h1>
@@ -120,13 +144,13 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
       </div>
 
       <form
-        className="shrink-0 px-6 pb-5"
+        className={docked ? "shrink-0 px-4 pb-4" : "shrink-0 px-6 pb-5"}
         onSubmit={(e) => {
           e.preventDefault();
           submit(input);
         }}
       >
-        <div className="relative mx-auto max-w-3xl rounded-xl border bg-background shadow-sm focus-within:border-primary/50 focus-within:ring-3 focus-within:ring-primary/10">
+        <div className="relative mx-auto w-full max-w-3xl rounded-xl border bg-background shadow-sm focus-within:border-primary/50 focus-within:ring-3 focus-within:ring-primary/10">
           <Textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -136,7 +160,7 @@ export function ChatPanel({ chatId, initialMessages, toolbar, onNewChat, scope, 
                 submit(input);
               }
             }}
-            placeholder={noFiles ? "Select at least one file on the left" : "Ask about your data, or “every Monday at 9am send me…”"}
+            placeholder={docked ? "Ask about this finding…" : noFiles ? "Select at least one file on the left" : "Ask about your data, or “every Monday at 9am send me…”"}
             disabled={noFiles}
             className="max-h-48 min-h-[52px] resize-none border-0 bg-transparent py-3.5 pr-14 shadow-none focus-visible:ring-0"
           />

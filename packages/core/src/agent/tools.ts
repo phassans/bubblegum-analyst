@@ -4,7 +4,7 @@ import { ALL_DATA, catalog, profileTables } from "../catalog";
 import { isEmailConfigured } from "../config";
 import type { Destination } from "../db";
 import { isValidEmail, teamsDestinations, upsertDestination } from "../delivery";
-import { goalService } from "../goals";
+import { findingBrief, findingDetail, findingTitle, goalService } from "../goals";
 import { formatInZone, nextRun, type Cadence, type ScheduleAction, type ScheduleService } from "../schedules";
 import type { QueryResult } from "../query";
 import type { AgentContext } from "./context";
@@ -193,6 +193,45 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
       description: "Cancel a running background task started from this conversation, by id.",
       inputSchema: z.object({ id: z.string().uuid() }),
       execute: ({ id }) => safely(async () => ({ cancelled: (await goalService.cancel(id, { owner: context.destination.id })).title })),
+    }),
+
+    recent_findings: tool({
+      description:
+        "Patrol findings from the last 30 days that were sent to the user (newest problems first by impact), with ids, titles, dollar impact and any feedback. Use to identify a finding the user refers to.",
+      inputSchema: z.object({}),
+      execute: () =>
+        safely(async () =>
+          (await goalService.openFindings()).map((f) => ({
+            id: f.id,
+            title: findingTitle(f),
+            property: f.property,
+            impactUsdPerYear: Math.round(f.impactUsdPerYear),
+            confidence: f.confidence,
+            found: f.createdAt.toISOString().slice(0, 10),
+            feedback: f.feedback,
+          })),
+        ),
+    }),
+
+    get_finding: tool({
+      description: "Everything behind one patrol finding: the rules that fired, the hypothesis, the investigator's evidence and SQL, the critic's verdict and earlier runs.",
+      inputSchema: z.object({ id: z.string().uuid() }),
+      execute: ({ id }) =>
+        safely(async () => {
+          const detail = await findingDetail(id);
+          if (!detail) throw new Error(`No finding with id ${id}`);
+          return { brief: findingBrief(detail), history: detail.history.map((h) => ({ found: h.createdAt.toISOString().slice(0, 10), impactUsdPerYear: Math.round(h.impactUsdPerYear), verdict: h.verdict, reason: h.verdictReason })) };
+        }),
+    }),
+
+    finding_feedback: tool({
+      description: "Record the user's feedback on a patrol finding: useful, not_useful (patrol stops sending it), snoozed (30 days), or clear. Only when the user asks.",
+      inputSchema: z.object({ id: z.string().uuid(), feedback: z.enum(["useful", "not_useful", "snoozed", "clear"]) }),
+      execute: ({ id, feedback }) =>
+        safely(async () => {
+          const f = await goalService.feedback(id, feedback === "clear" ? null : feedback);
+          return { recorded: feedback, finding: findingTitle(f) };
+        }),
     }),
 
     run_patrol: tool({

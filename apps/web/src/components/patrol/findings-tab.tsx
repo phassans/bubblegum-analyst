@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -51,11 +52,16 @@ export function FindingsTab({
               className={cn(dismissed(f) && "opacity-60", f.id === highlight && "rounded-xl ring-2 ring-primary ring-offset-2")}
             >
               <FindingCard finding={f} onChange={onChange} source={`Found ${formatDateTime(f.createdAt)}${run ? ` · ${run.title}` : ""}`} />
-              {run && (
-                <button type="button" onClick={() => onShowRun(run.id)} className="mt-1 px-1 text-[11px] text-primary hover:underline">
-                  See how patrol found this →
-                </button>
-              )}
+              <div className="mt-1 flex gap-3 px-1 text-[11px]">
+                <Link href={`/patrol/findings/${f.id}`} className="font-medium text-primary hover:underline">
+                  Open and ask about it →
+                </Link>
+                {run && (
+                  <button type="button" onClick={() => onShowRun(run.id)} className="text-muted-foreground hover:text-foreground hover:underline">
+                    The run that found it
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}

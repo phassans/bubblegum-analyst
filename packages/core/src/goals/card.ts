@@ -3,6 +3,9 @@ import { env } from "../config";
 import { db, findings, type Finding } from "../db";
 import type { FindingFeedback } from "./types";
 
+/** Button action id for "Ask": the bot starts a conversation about the finding (value: finding id). */
+export const FINDING_ASK_ACTION = "patrol_finding_ask";
+
 /** Button action id for patrol finding feedback; the value is `<findingId>|<feedback or "clear">`. */
 export const FINDING_FEEDBACK_ACTION = "patrol_finding_feedback";
 
@@ -35,9 +38,12 @@ export type AdaptiveCard = Record<string, unknown>;
 
 const appUrl = () => env().APP_URL.replace(/\/+$/, "");
 
+/** The finding page: the case (evidence, SQL, how patrol found it) with a chat about it docked alongside. */
+export const findingUrl = (findingId: string) => `${appUrl()}/patrol/findings/${findingId}`;
+
 /**
  * The Teams card for one patrol push: each finding with its dollar figure, evidence and its own row of
- * buttons (Show me, Useful, Not useful, Snooze; Undo once marked), which feed the same memory as the
+ * buttons (Show me, Ask, Useful, Not useful, Snooze; Undo once marked), which feed the same memory as the
  * Patrol page. Raw Adaptive Card JSON rather than the Chat SDK card, because the SDK collects every
  * button at the bottom of the card, where they could not be told apart. Built from the database, so a
  * click can re-render the card with the finding's new state.
@@ -49,10 +55,11 @@ export function patrolCard(sent: Finding[], held: number): AdaptiveCard {
     data: { actionId: FINDING_FEEDBACK_ACTION, value: `${findingId}|${action}` },
   });
   const findingBlock = (f: Finding, i: number) => {
-    const showMe = { type: "Action.OpenUrl", title: "Show me", url: `${appUrl()}/patrol?tab=findings&finding=${f.id}` };
+    const showMe = { type: "Action.OpenUrl", title: "Show me", url: findingUrl(f.id) };
+    const ask = { type: "Action.Submit", title: "Ask", data: { actionId: FINDING_ASK_ACTION, value: f.id } };
     const actions = f.feedback
-      ? [showMe, submit(f.id, "clear", "Undo")]
-      : [showMe, submit(f.id, "useful", "Useful"), submit(f.id, "not_useful", "Not useful"), submit(f.id, "snoozed", "Snooze 30 days")];
+      ? [showMe, ask, submit(f.id, "clear", "Undo")]
+      : [showMe, ask, submit(f.id, "useful", "Useful"), submit(f.id, "not_useful", "Not useful"), submit(f.id, "snoozed", "Snooze")];
     return {
       type: "Container",
       separator: true,
@@ -66,7 +73,7 @@ export function patrolCard(sent: Finding[], held: number): AdaptiveCard {
       ],
     };
   };
-  const footer = `${held > 0 ? `${held} smaller finding${held === 1 ? "" : "s"} held for the next digest. ` : ""}Reply here to ask about any of these.`;
+  const footer = `${held > 0 ? `${held} smaller finding${held === 1 ? "" : "s"} held for the next digest. ` : ""}Press Ask, or just reply here, to dig into any of these.`;
   return {
     type: "AdaptiveCard",
     $schema: "http://adaptivecards.io/schemas/adaptive-card.json",

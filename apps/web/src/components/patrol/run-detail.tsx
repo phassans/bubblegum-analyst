@@ -254,7 +254,7 @@ function VerdictBadge({ verdict }: { verdict: FindingJson["verdict"] }) {
 
 export function FindingCard({ finding, onChange, source }: { finding: FindingJson; onChange: () => void; source?: string }) {
   const [busy, setBusy] = useState(false);
-  async function send(feedback: "useful" | "not_useful" | "snoozed") {
+  async function send(feedback: "useful" | "not_useful" | "snoozed" | "clear") {
     setBusy(true);
     const response = await fetch(`/api/findings/${finding.id}`, {
       method: "POST",
@@ -263,7 +263,7 @@ export function FindingCard({ finding, onChange, source }: { finding: FindingJso
     });
     setBusy(false);
     if (!response.ok) return toast.error((await response.json()).error ?? "Could not save");
-    toast.success({ useful: "Thanks: patrol will keep looking for this", not_useful: "Got it: patrol won't push this again", snoozed: "Snoozed for 30 days" }[feedback]);
+    toast.success({ useful: "Thanks: patrol will keep looking for this", not_useful: "Got it: patrol won't push this again", snoozed: "Snoozed for 30 days", clear: "Feedback cleared" }[feedback]);
     onChange();
   }
   return (
@@ -289,6 +289,9 @@ export function FindingCard({ finding, onChange, source }: { finding: FindingJso
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <CheckCircle2 className="size-3" />
               {{ useful: "Marked useful", not_useful: "Marked not useful", snoozed: "Snoozed for 30 days" }[finding.feedback]}
+              <Button variant="link" size="sm" className="h-auto px-1 text-xs" disabled={busy} onClick={() => void send("clear")}>
+                Undo
+              </Button>
             </span>
           ) : (
             <>
