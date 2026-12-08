@@ -37,11 +37,13 @@ export function parseDateText(text: string): string | null {
 /** Parses month column headers such as "Dec 2025", "December 2025", "12/2025" or "2025-12" to the first of the month. */
 export function parseMonthText(text: string): string | null {
   const trimmed = text.trim().toLowerCase();
-  // "Dec 2025", "December-2025", and Excel's "Dec-25" / "Dec '25" (two-digit years are 20xx).
-  const named = /^([a-z]{3,9})\.?[\s'’-]+'?(\d{4}|\d{2})$/.exec(trimmed);
-  if (named?.[1] && named[2]) {
+  // "Dec 2025", "December-2025", and Excel's "Dec-25" / "Dec '25" (two-digit years are 20xx). A bare "Jan 05"
+  // is a day of the month in a weekly sheet, not January 2005, so two digits need the - or '.
+  const named = /^([a-z]{3,9})\.?(?:[\s-]+(\d{4})|\s*(?:-|['’])\s*(\d{2}))$/.exec(trimmed);
+  const yearText = named?.[2] ?? named?.[3];
+  if (named?.[1] && yearText) {
     const month = MONTHS.indexOf(named[1].slice(0, 3)) + 1;
-    const year = named[2].length === 2 ? 2000 + Number(named[2]) : Number(named[2]);
+    const year = yearText.length === 2 ? 2000 + Number(yearText) : Number(yearText);
     return month > 0 ? isoDate(year, month, 1) : null;
   }
   const numeric = /^(\d{1,2})\/(\d{4})$/.exec(trimmed) ?? /^(\d{4})-(\d{2})$/.exec(trimmed);

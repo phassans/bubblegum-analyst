@@ -18,6 +18,18 @@ export function rankFindings(approved: Finding[]): Finding[] {
   return approved.filter((f) => f.verdict === "approved").sort((a, b) => score(b) - score(a));
 }
 
+/** "~$12.5k/yr", or for a finding with no dollar figure, where it came from. */
+export const impactText = (f: Pick<Finding, "impactUsdPerYear" | "signalKeys">) =>
+  f.impactUsdPerYear > 0 ? `~${money(f.impactUsdPerYear)}/yr` : isWatchFinding(f) ? "From your watch" : "No dollar figure";
+
+/**
+ * What one push sends: the top findings by dollars, plus watch hits in their own slots (they often have no
+ * dollar figure, so by rank alone they would always be held). The rest wait for the next digest.
+ */
+export function pushSelection(ranked: Finding[], perKind: number): Finding[] {
+  return [...ranked.filter((f) => !isWatchFinding(f)).slice(0, perKind), ...ranked.filter(isWatchFinding).slice(0, perKind)];
+}
+
 export const money = (usd: number) => (usd >= 1000 ? `$${(usd / 1000).toFixed(usd >= 100_000 ? 0 : 1)}k` : `$${Math.round(usd)}`);
 
 /** "Maple Court: 6 units vacant…", without repeating the property when the headline already names it. */
@@ -75,7 +87,7 @@ export function patrolCard(sent: Finding[], held: number, resolved: Finding[] = 
         { type: "TextBlock", text: `${i + 1}. ${findingTitle(f)}`, weight: "Bolder", wrap: true },
         {
           type: "TextBlock",
-          text: `${f.impactUsdPerYear > 0 ? `~${money(f.impactUsdPerYear)}/yr` : isWatchFinding(f) ? "From your watch" : "No dollar figure"} · ${f.confidence} confidence · checked by the critic`,
+          text: `${impactText(f)} · ${f.confidence} confidence · checked by the critic`,
           isSubtle: true,
           spacing: "None",
           wrap: true,
@@ -100,7 +112,7 @@ export function patrolCard(sent: Finding[], held: number, resolved: Finding[] = 
   };
   const footer =
     sent.length > 0
-      ? `${held > 0 ? `${held} smaller finding${held === 1 ? "" : "s"} held for the next digest. ` : ""}Press Ask, or just reply here, to dig into any of these.`
+      ? `${held > 0 ? `${held} more finding${held === 1 ? "" : "s"} held for the next digest. ` : ""}Press Ask, or just reply here, to dig into any of these.`
       : "Reply here to ask about any of these.";
   return {
     type: "AdaptiveCard",

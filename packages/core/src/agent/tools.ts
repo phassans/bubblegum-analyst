@@ -66,7 +66,7 @@ export function buildTools(context: AgentContext, scheduleService: ScheduleServi
           const uploads = scope?.uploadIds ? allUploads.filter((u) => scope.uploadIds!.includes(u.id)) : allUploads;
           if (tables.length === 0) return { tables: [], uploads: [], hint: "No data in scope. Ask the user to upload or select a spreadsheet." };
           const [profiles, ruleSet] = await Promise.all([catalog.withDatabase((database) => profileTables(database, tables), { scope }), effectiveRuleSet()]);
-          const covered = watchedTables(ruleSet.rules, ruleSet.metrics);
+          const covered = watchedTables(ruleSet.rules, ruleSet.metrics, tables.map((t) => t.name));
           return {
             patrol: {
               watchedTables: tables.filter((t) => covered.has(t.name)).map((t) => t.name),

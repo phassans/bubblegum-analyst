@@ -4,7 +4,7 @@ import { env } from "../config";
 import type { Finding, Goal } from "../db";
 import { signalKey, type Signal, type WorkItem } from "../goals/types";
 import { isWatchSignal } from "../rules";
-import { addCost, costOf, DEFINITIONS, MAX_WORK_ITEMS, recordEvent, WATCH_GUIDANCE } from "./shared";
+import { addCost, costOf, DEFINITIONS, MAX_WORK_ITEMS, recordEvent } from "./shared";
 
 const PlanSchema = z.object({
   summary: z.string().describe("Two sentences: what you will check and why, for the person following along"),
@@ -29,20 +29,31 @@ const PlanSchema = z.object({
  * what users already heard or dismissed. For a task it splits the goal into parallel sub-questions.
  */
 export async function plan(goal: Goal, input: { signals?: Signal[]; memory?: Finding[] }): Promise<WorkItem[]> {
+  const all = input.signals ?? [];
+  // Watch hits are planned in code (one work item per watch, below), so they can never crowd the
+  // multifamily signals out of the planner's 4 slots, nor be merged with them.
+  const signals = goal.kind === "patrol" ? all.filter((s) => !isWatchSignal(signalKey(s))) : all;
+  const watchItems = (offset: number) => (goal.kind === "patrol" ? uncoveredWatches(all, [], input.memory ?? [], offset) : []);
+  if (goal.kind === "patrol" && signals.length === 0) {
+    const workItems = watchItems(0);
+    const summary =
+      workItems.length > 0
+        ? `Checking ${workItems.length} watch${workItems.length === 1 ? "" : "es"} you set up in chat.`
+        : "Only watch hits already reported or dismissed: nothing new to check.";
+    await recordEvent(goal.id, { role: "planner", summary, workItems });
+    return workItems;
+  }
   const prompt =
     goal.kind === "patrol"
       ? `You are the planner of a portfolio patrol for a multifamily asset manager.
 
 Signals the rule scanner found this cycle (symptoms, not conclusions):
-${(input.signals ?? []).map((s, i) => `${i + 1}. [${s.severity}]${isWatchSignal(signalKey(s)) ? " [watch]" : ""} ${s.description}`).join("\n")}
+${signals.map((s, i) => `${i + 1}. [${s.severity}] ${s.description}`).join("\n")}
 
 What earlier cycles found and what users said (do not re-investigate snoozed or "not useful" items; an already-published finding only needs re-checking if its signal got clearly worse):
 ${memoryLines(input.memory ?? [])}
 
-Propose at most ${MAX_WORK_ITEMS} hypotheses, most valuable first. Connect signals that share a cause at the same property into one hypothesis instead of one per signal. Each must be provable or disprovable with SQL over the uploaded tables (rent_roll and t12 for the multifamily rules), and should lead to a dollar figure where the data has money in it.
-Every [watch] signal must be covered by a hypothesis: the user asked for it. Group watch signals from the same watch into one hypothesis when they share a cause; keep them apart from the multifamily signals.
-
-${WATCH_GUIDANCE}
+Propose at most ${MAX_WORK_ITEMS} hypotheses, most valuable first. Connect signals that share a cause at the same property into one hypothesis instead of one per signal. Each must be provable or disprovable with SQL over the rent_roll and t12 tables, and should lead to a dollar figure.
 
 ${DEFINITIONS}`
       : `You are the planner for a one-time analysis task from a multifamily asset manager.
@@ -60,13 +71,20 @@ ${DEFINITIONS}`;
     maxRetries: 1,
   });
   await addCost(goal.id, costOf(result));
-  const signals = input.signals ?? [];
   const workItems: WorkItem[] = result.output.workItems.slice(0, MAX_WORK_ITEMS).map(({ signals: numbers, ...w }, i) => {
-    const keys = (numbers ?? []).map((n) => signals[n - 1]).filter((s): s is Signal => Boolean(s)).map(signalKey);
+    const keys = (numbers ?? [])
+      .map((n) => signals[n - 1])
+      .filter((s): s is Signal => Boolean(s))
+      .map(signalKey);
     return { ...w, id: `H${i + 1}`, ...(keys.length > 0 ? { signal: keys[0], signals: [...new Set(keys)] } : {}) };
   });
-  if (goal.kind === "patrol") workItems.push(...uncoveredWatches(signals, workItems, input.memory ?? [], workItems.length));
-  await recordEvent(goal.id, { role: "planner", summary: result.output.summary, workItems });
+  const watches = watchItems(workItems.length);
+  workItems.push(...watches);
+  const summary =
+    watches.length > 0
+      ? `${result.output.summary} Also checking ${watches.length} watch${watches.length === 1 ? "" : "es"} you set up in chat.`
+      : result.output.summary;
+  await recordEvent(goal.id, { role: "planner", summary, workItems });
   return workItems;
 }
 
@@ -97,7 +115,11 @@ export function uncoveredWatches(signals: Signal[], planned: WorkItem[], memory:
     if (!isWatchSignal(key) || covered.has(key) || handled.has(key)) continue;
     byRule.set(s.rule, [...(byRule.get(s.rule) ?? []), s]);
   }
-  return [...byRule.values()].slice(0, MAX_WATCH_ITEMS).map((hits, i) => {
+  // Least recently checked first, so with more than MAX_WATCH_ITEMS firing they take turns across runs.
+  const lastChecked = (rule: string) =>
+    Math.max(0, ...memory.filter((f) => f.signalKeys.some((k) => k.startsWith(`${rule}|`))).map((f) => f.createdAt.getTime()));
+  const queue = [...byRule.entries()].sort(([a], [b]) => lastChecked(a) - lastChecked(b)).map(([, hits]) => hits);
+  return queue.slice(0, MAX_WATCH_ITEMS).map((hits, i) => {
     const keys = hits.map(signalKey);
     const things = [...new Set(hits.map((s) => s.property))];
     return {

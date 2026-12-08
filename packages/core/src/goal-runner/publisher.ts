@@ -1,13 +1,13 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { db, findings, goals, type Finding, type Goal } from "../db";
 import { deliver, getDestination } from "../delivery";
-import { findingTitle, money, patrolCard, patrolSummary, patrolTitle, rankFindings } from "../goals/card";
+import { findingTitle, impactText, patrolCard, patrolSummary, patrolTitle, pushSelection, rankFindings } from "../goals/card";
 
 export { rankFindings };
 import { claimUnannounced } from "./resolver";
 import { isCancelled, recordEvent } from "./shared";
 
-/** At most this many findings per push; the rest wait for the next digest. */
+/** At most this many findings per push (and as many watch hits); the rest wait for the next digest. */
 export const MAX_FINDINGS_PER_PUSH = 3;
 
 /**
@@ -28,7 +28,7 @@ export async function publishFindings(goal: Goal, nothingNew = "No new material 
       .set({ verdict: "suppressed", verdictReason: "Same problem as a higher-ranked finding in this run." })
       .where(inArray(findings.id, duplicates.map((f) => f.id)));
   }
-  const sending = ranked.slice(0, MAX_FINDINGS_PER_PUSH);
+  const sending = pushSelection(ranked, MAX_FINDINGS_PER_PUSH);
   const held = ranked.length - sending.length;
   if (sending.length === 0 && resolved.length === 0) {
     await finish(goal, nothingNew);
@@ -39,8 +39,8 @@ export async function publishFindings(goal: Goal, nothingNew = "No new material 
   // Markdown for the web inbox and the run's record; Teams gets the same content as a card with buttons.
   const body = [
     sending.length > 0 ? patrolSummary(sending) : "",
-    ...sending.map((f, i) => `### ${i + 1}. ${findingTitle(f)}\n_~${money(f.impactUsdPerYear)}/yr · ${f.confidence} confidence · checked by the critic_\n\n${f.body}`),
-    held > 0 ? `_${held} smaller finding${held === 1 ? "" : "s"} held for the next digest._` : "",
+    ...sending.map((f, i) => `### ${i + 1}. ${findingTitle(f)}\n_${impactText(f)} · ${f.confidence} confidence · checked by the critic_\n\n${f.body}`),
+    held > 0 ? `_${held} more finding${held === 1 ? "" : "s"} held for the next digest._` : "",
     resolved.length > 0 ? `### Resolved since last time\n${resolved.map((f) => `- ✓ ${findingTitle(f)}: ${f.resolution}`).join("\n")}` : "",
     sending.length > 0 ? `_Mark them Useful, Not useful or Snooze on the Patrol page (or with the buttons in Teams)._` : "",
   ]

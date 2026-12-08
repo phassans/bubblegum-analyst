@@ -2,7 +2,7 @@ import { eq, gte } from "drizzle-orm";
 import { z } from "zod";
 import { db, findings, goalEvents, ruleSettings, type RuleSetting } from "../db";
 import { signalKey, type GoalEventDetail } from "../goals/types";
-import { isWatchRule, RuleSchema, ThresholdSchema, WatchSchema, type Rule, type RuleInput, type RuleSet, type Watch } from "./engine";
+import { isWatchRule, RuleSchema, WATCH_PREFIX, ThresholdSchema, WatchSchema, type Rule, type RuleInput, type RuleSet, type Watch } from "./engine";
 import { loadDefaultRuleSet } from "./defaults";
 
 /** What the web app may change on a default rule. Metric and comparison stay as reviewed. */
@@ -112,6 +112,8 @@ export const ruleService = {
   /** A new rule over an existing metric. Metrics (SQL) are engineer-reviewed and cannot be added here. */
   async create(input: RuleInput): Promise<Rule> {
     const rule = RuleSchema.parse(input);
+    // The prefix marks watches (rules from chat with their own SQL), which skip the dollar threshold.
+    if (isWatchRule(rule.name)) throw new Error(`Rule names starting with "${WATCH_PREFIX}" are reserved for watches set up in chat. Choose another name.`);
     const defaults = loadDefaultRuleSet();
     if (!defaults.metrics[rule.metric]) throw new Error(`Unknown metric ${rule.metric}`);
     if (!Object.values(rule.when).some(Boolean)) throw new Error("Set at least one threshold");

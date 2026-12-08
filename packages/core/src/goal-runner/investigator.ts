@@ -3,7 +3,7 @@ import { z } from "zod";
 import { env } from "../config";
 import type { Goal } from "../db";
 import { FINDING_KINDS, type Investigation, type WorkItem } from "../goals/types";
-import { isWatchSignal } from "../rules";
+import { allWatch } from "../rules";
 import { analysisTools, budgetStop, DEFINITIONS, INVESTIGATOR_STEPS, recordEvent, WATCH_GUIDANCE } from "./shared";
 
 const ResultSchema = z.object({
@@ -30,7 +30,7 @@ export async function investigate(goal: Goal, item: WorkItem): Promise<Investiga
   const sql: string[] = [];
   await recordEvent(goal.id, { role: "investigator", workItemId: item.id, status: "started" });
   const notes: Promise<void>[] = [];
-  const watch = (item.signals ?? (item.signal ? [item.signal] : [])).some(isWatchSignal);
+  const watch = allWatch(item.signals ?? (item.signal ? [item.signal] : []));
   const agent = new ToolLoopAgent({
     model: env().CHAT_MODEL,
     instructions: `You are an investigator for ${watch ? "a business user" : "a multifamily asset manager"}. ${

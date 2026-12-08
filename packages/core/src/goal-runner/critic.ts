@@ -4,7 +4,7 @@ import { env } from "../config";
 import { db, findings, type Finding, type Goal } from "../db";
 import { composeFindingBody, FindingBriefSchema, PLAIN_HEADLINE } from "../goals/brief";
 import { fingerprintOf, type FindingVerdict, type Investigation } from "../goals/types";
-import { isWatchSignal } from "../rules";
+import { allWatch } from "../rules";
 import { analysisTools, budgetStop, DEFINITIONS, overBudget, recordEvent, WATCH_GUIDANCE } from "./shared";
 
 /** Below this annual impact a finding is not worth interrupting someone for. */
@@ -123,7 +123,7 @@ export function codeChecks(
 
 /** True when the finding explains a signal from a watch the user set up in chat. */
 function isWatch(investigation: Pick<Investigation, "signal" | "signals">): boolean {
-  return (investigation.signals ?? (investigation.signal ? [investigation.signal] : [])).some(isWatchSignal);
+  return allWatch(investigation.signals ?? (investigation.signal ? [investigation.signal] : []));
 }
 
 async function save(

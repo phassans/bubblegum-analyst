@@ -266,6 +266,10 @@ describe("messy spreadsheets", () => {
     ]);
   });
 
+  it("does not read day-of-month headers as two-digit years", () => {
+    expect(["Jan 05", "Mar 15"].map(parseMonthText)).toEqual([null, null]);
+  });
+
   it("reads Excel's month headers", () => {
     expect(["Dec-25", "Dec '25", "December 2025", "12/2025", "2025-12", "Dec. 2025"].map(parseMonthText)).toEqual(Array(6).fill("2025-12-01"));
   });

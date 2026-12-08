@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { catalog } from "../catalog";
+import { catalog, tablesReferencedBy } from "../catalog";
 import { signalKey, type Signal } from "../goals/types";
 
 /**
@@ -37,6 +37,8 @@ export const WATCH_PREFIX = "watch_";
 export const isWatchRule = (name: string) => name.startsWith(WATCH_PREFIX);
 /** True when a signal key (rule|property|subject) came from a watch. */
 export const isWatchSignal = (key: string) => isWatchRule(key.split("|")[0] ?? "");
+/** Watch treatment (no dollar threshold) only when every signal behind a finding is a watch's. */
+export const allWatch = (keys: readonly string[]) => keys.length > 0 && keys.every(isWatchSignal);
 
 /**
  * A watch: a rule set up from chat over any table, carrying its own metric SQL (reviewed by the user,
@@ -83,7 +85,14 @@ export async function scanWithCoverage(ruleSet: RuleSet): Promise<{ signals: Sig
   const errors: string[] = [];
   for (const name of new Set(enabled.map((r) => r.metric))) {
     const metric = ruleSet.metrics[name];
-    if (!metric || !referencedTables(metric.sql).every((t) => tables.has(t))) continue;
+    if (!metric) continue;
+    if (isWatchRule(name)) {
+      // Matched against the real table names (a regex over FROM would catch EXTRACT(month FROM date)).
+      if (tablesReferencedBy(metric.sql, [...tables]).length === 0) {
+        errors.push(`${name}: the table it reads is no longer uploaded`);
+        continue;
+      }
+    } else if (!referencedTables(metric.sql).every((t) => tables.has(t))) continue;
     try {
       points.set(name, await computeMetric(metric.sql));
     } catch (error) {
@@ -128,6 +137,8 @@ export function referencedTables(sql: string): string[] {
 export function evaluateRule(rule: Rule, points: MetricPoint[], compared?: (point: MetricPoint) => void): Signal[] {
   const series = groupBy(points, (p) => `${p.property}\u0000${p.subject}`);
   const signals: Signal[] = [];
+  // The multifamily metrics are $ or %; a watch's values are whatever its table holds (units, counts, hours).
+  const show = isWatchRule(rule.name) ? fmtValue : fmt;
 
   if (rule.compare === "threshold") {
     // Each series' latest value against the rule's value condition alone.
@@ -151,7 +162,7 @@ export function evaluateRule(rule: Rule, points: MetricPoint[], compared?: (poin
       const baseline = average(peers.map((p) => p.value));
       const ratio = baseline === 0 ? Infinity : current.value / baseline;
       if (matches(rule.when.ratio, ratio) && matches(rule.when.value, current.value)) {
-        signals.push(signal(rule, current, baseline, `${fmt(current.value)} vs ${fmt(baseline)} portfolio average (${ratio.toFixed(1)}x)`));
+        signals.push(signal(rule, current, baseline, `${show(current.value)} vs ${show(baseline)} ${isWatchRule(rule.name) ? "average of the others" : "portfolio average"} (${ratio.toFixed(1)}x)`));
       }
     }
     return signals;
@@ -174,7 +185,7 @@ export function evaluateRule(rule: Rule, points: MetricPoint[], compared?: (poin
     if (!ok) continue;
     const comparedWith = rule.compare === "previous_version" ? `previous (${history.at(-1)!.period})` : `${rule.window}-period average`;
     const change = rule.when.change_points ? `${changePoints >= 0 ? "+" : ""}${changePoints.toFixed(1)} pts` : `${changePct >= 0 ? "+" : ""}${changePct.toFixed(0)}%`;
-    signals.push(signal(rule, current, baseline, `${fmt(baseline)} → ${fmt(current.value)} (${change} vs ${comparedWith})`));
+    signals.push(signal(rule, current, baseline, `${show(baseline)} → ${show(current.value)} (${change} vs ${comparedWith})`));
   }
   return signals;
 }

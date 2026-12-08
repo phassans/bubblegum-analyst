@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { catalog } from "../catalog";
+import { catalog, tablesReferencedBy } from "../catalog";
 import { db, ruleSettings } from "../db";
 import {
   computeMetric,
@@ -71,10 +71,9 @@ export async function previewWatch(raw: WatchInput): Promise<WatchPreview> {
   checkConditions(rule);
 
   const available = new Set((await catalog.listTables()).map((t) => t.name));
-  const tables = referencedTables(input.sql);
-  if (tables.length === 0) throw new Error("The SQL must read from at least one uploaded table.");
-  const missing = tables.filter((t) => !available.has(t));
-  if (missing.length > 0) throw new Error(`No table named ${missing.join(", ")}. Call describe_data for the exact table names.`);
+  // Matched against the real table names: a regex over FROM would also catch EXTRACT(month FROM date).
+  const tables = tablesReferencedBy(input.sql, [...available]);
+  if (tables.length === 0) throw new Error("The SQL must read from at least one uploaded table. Call describe_data for the exact table names.");
 
   let points: MetricPoint[];
   try {
@@ -85,6 +84,13 @@ export async function previewWatch(raw: WatchInput): Promise<WatchPreview> {
     throw new Error(`The watch's SQL failed: ${message}${shape}`);
   }
   if (points.length === 0) throw new Error("The SQL returned no rows, so there is nothing to watch. Check its filters.");
+  // Periods are compared as text to find the latest, so they must sort in time order.
+  const unsortable = points.find((p) => p.period !== "current" && !/^\d{4}(-\d{2}){0,2}([ T].*)?$/.test(p.period));
+  if (unsortable) {
+    throw new Error(
+      `period "${unsortable.period}" does not sort in time order. Return a date (e.g. date_trunc('week', date)) or 'YYYY-MM', or 'current' when the data has no dates.`,
+    );
+  }
 
   const series = new Map<string, MetricPoint[]>();
   for (const p of points) series.set(`${p.property}\u0000${p.subject}`, [...(series.get(`${p.property}\u0000${p.subject}`) ?? []), p]);
@@ -165,9 +171,9 @@ export async function removeWatch(name: string): Promise<void> {
   if (deleted.length === 0) throw new Error(`No watch named ${name}.`);
 }
 
-/** Tables at least one enabled rule or watch reads: what patrol covers. */
-export function watchedTables(rules: Rule[], metrics: Record<string, { sql: string }>): Set<string> {
-  return new Set(rules.filter((r) => r.enabled).flatMap((r) => (metrics[r.metric] ? referencedTables(metrics[r.metric]!.sql) : [])));
+/** Of the given tables, those at least one enabled rule or watch reads: what patrol covers. */
+export function watchedTables(rules: Rule[], metrics: Record<string, { sql: string }>, tables: string[]): Set<string> {
+  return new Set(rules.filter((r) => r.enabled).flatMap((r) => (metrics[r.metric] ? tablesReferencedBy(metrics[r.metric]!.sql, tables) : [])));
 }
 
 function toRule(input: z.infer<typeof WatchInputSchema>, name: string): Rule {

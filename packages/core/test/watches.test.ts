@@ -101,3 +101,32 @@ describe("watch findings skip the dollar threshold", () => {
     expect(isWatchFinding({ signalKeys: ["vacancy_increase|maple court|vacancy"] })).toBe(false);
   });
 });
+
+describe("review fixes", () => {
+  it("push watch hits in their own slots, so a $0 hit is never held behind dollar findings", async () => {
+    const { pushSelection } = await import("../src/goals/card");
+    const f = (id: string, impact: number, keys: string[] = []) => ({ id, impactUsdPerYear: impact, signalKeys: keys }) as unknown as Finding;
+    const ranked = [f("a", 90_000), f("b", 50_000), f("c", 20_000), f("d", 10_000), f("w", 0, ["watch_low_stock|00006|qty"])];
+    expect(pushSelection(ranked, 3).map((x) => x.id)).toEqual(["a", "b", "c", "w"]);
+  });
+
+  it("show watch values without $ or % units", () => {
+    const rule = watch({ compare: "trailing_avg", window: 2, when: { change_pct: { lt: -50 } } });
+    const [hit] = evaluateRule(rule, [p("SKU-9", "2026-11-01", 45), p("SKU-9", "2026-11-08", 45), p("SKU-9", "2026-11-15", 20)]);
+    expect(hit!.description).toMatch(/45 → 20 /);
+  });
+
+  it("treat a finding as a watch only when all its signals are a watch's", async () => {
+    const { allWatch } = await import("../src/rules");
+    expect(allWatch(["watch_x|a|b"])).toBe(true);
+    expect(allWatch(["watch_x|a|b", "expense_spike|oak ridge|r&m"])).toBe(false);
+    expect(allWatch([])).toBe(false);
+  });
+
+  it("take turns when more watches fire than one run checks", () => {
+    const now = new Date("2026-12-07T12:00:00Z");
+    const hits = ["watch_a", "watch_b", "watch_c", "watch_d"].map((r) => signal(r, "x"));
+    const checkedA = finding({ signalKeys: [signalKey(hits[0]!)], createdAt: new Date("2026-12-06T00:00:00Z") });
+    expect(uncoveredWatches(hits, [], [checkedA], 0, now).map((w) => w.signal!.split("|")[0])).toEqual(["watch_b", "watch_c", "watch_d"]);
+  });
+});
