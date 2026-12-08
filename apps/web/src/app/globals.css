@@ -145,3 +145,6 @@
 .prose-chat table { width: 100%; border-collapse: collapse; font-size: 0.8rem; display: block; overflow-x: auto; }
 .prose-chat th, .prose-chat td { border-bottom: 1px solid var(--border); padding: 0.35rem 0.6rem; text-align: left; }
 .prose-chat th { font-weight: 600; background: var(--muted); }
+
+/* The part of the screen the tour is describing: an inset ring, so panels that clip overflow still show it. */
+.tour-highlight { box-shadow: inset 0 0 0 2px var(--primary), inset 0 0 0 6px color-mix(in oklab, var(--primary) 15%, transparent); border-radius: 10px; transition: box-shadow 150ms ease; }

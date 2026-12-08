@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePolling } from "@/hooks/use-polling";
 import { cn } from "@/lib/utils";
 import { scopeToRequest, type Scope } from "@/lib/scope";
+import { TOUR_ASK, TOUR_ATTACH } from "@/components/tour";
 import type { ShareTargets } from "@/lib/share";
 import { MessageView } from "./message-view";
 import { ScopeBar } from "./scope-bar";
@@ -163,6 +164,23 @@ export function ChatPanel({
     }
   }
 
+  // The tour's "Try it" buttons: ask a real question, or open the file picker (workspace chat only).
+  const submitRef = useRef<(text: string) => Promise<void>>(async () => undefined);
+  useEffect(() => {
+    submitRef.current = submit;
+  });
+  useEffect(() => {
+    if (!canAttach) return;
+    const ask = (event: Event) => void submitRef.current((event as CustomEvent<string>).detail);
+    const choose = () => picker.current?.click();
+    window.addEventListener(TOUR_ASK, ask);
+    window.addEventListener(TOUR_ATTACH, choose);
+    return () => {
+      window.removeEventListener(TOUR_ASK, ask);
+      window.removeEventListener(TOUR_ATTACH, choose);
+    };
+  }, [canAttach]);
+
   async function submit(text: string) {
     if ((!text.trim() && attached.length === 0) || busy || uploading) return;
     let message = text.trim();
@@ -196,6 +214,7 @@ export function ChatPanel({
   return (
     <div
       className="relative flex h-full flex-col"
+      data-tour={canAttach ? "chat" : undefined}
       onDragOver={(e) => {
         if (!canAttach || !e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
@@ -285,6 +304,7 @@ export function ChatPanel({
       </div>
 
       <form
+        data-tour={canAttach ? "composer" : undefined}
         className={docked ? "shrink-0 px-4 pb-4" : "shrink-0 px-6 pb-5"}
         onSubmit={(e) => {
           e.preventDefault();
